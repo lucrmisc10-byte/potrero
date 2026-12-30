@@ -8,6 +8,9 @@
 //   onOrder({t,order}) on each new instruction. onDone(Match.result(m)) after the Continue button.
 //   coach        {side:0|1, place(shape,ids)->ids}: no player of mine, I run that side: style, formation and changes. They
 //                reach onOrder as {t,team,style}, {t,team,shape,ids} and {t,off,on}.
+//   live         {now(), send(q)}: everybody watches the same match by the server's clock. now() is the simulated second it
+//                is at. Instructions are only sent; they happen when they come back through the returned feed(entries), which
+//                says false when one of them came too late to be shown and the match has to be opened again.
 // The match itself is all in match.js. This file only reads it, so nothing here can change a result.
 {
 const DT=.1, RATE=3, MAX_STEPS=16, COL=54, EDGE=17, L=105, B=68, SUN='#f6b40e', DEEP='#0e2a3d';
@@ -102,7 +105,7 @@ function sum(v,short) { const c=v.card, own=v.pals.find(x=>x.id===v.me.id)||c, m
     +(!short&&v.foe.situation>=20?`<br>${v.dist?T(`From ${v.dist} m: the situation gave them ${v.foe.situation}`,`Desde ${v.dist} m: la situación les dio ${v.foe.situation}`):T(`The situation gave them ${v.foe.situation}`,`La situación les dio ${v.foe.situation}`)}`:'') }
 const level=r=>r>=7.8?'top':r>=6.8?'good':r>=5.8?'ok':'bad';
 
-function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,4,'skip'],startT=0,coach=null}) {
+function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,4,'skip'],startT=0,coach=null,live=null}) {
   const calm=U.calm, Sound=window.Engine?.Sound, snd=(k,...a)=>{ if(!quiet)try{Sound?.[k](...a)}catch{} };
   const m=Match.create(setup), sides=[setup.home,setup.away];
   const inSide=s=>[...s.players,...(s.bench||[])].find(p=>p.id===me);
@@ -110,7 +113,7 @@ function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,
   const skin=strips(setup.home.club,setup.away.club), mark=skin.mark, onMark=light(mark)>.5?DEEP:'#ffffff', club=t=>CLUB[sides[t].club].name;
   const specs=new Map(sides.flatMap(s=>[...s.players,...(s.bench||[])]).map(p=>[p.id,p]));
   const subs=setup.subs||[], myOn=subs.find(s=>s.on===me), myOff=subs.find(s=>s.off===me);
-  const queue=[...log].sort((a,b)=>a.t-b.t);           // instructions given earlier, waiting for their moment
+  let sentT=0, wait0=false; const queue=[...log].sort((a,b)=>a.t-b.t);           // instructions given earlier, waiting for their moment
   let orders=[];                                       // the ones that fit the place I play in, see offer()
   const mine=()=>looks.get(me)?.p||null;
 
@@ -283,7 +286,7 @@ function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,
     if(coach)bench(); if(!my)return; bar();
     const p=mine(), st=where(), box=$('.mv-me');
     if(shape!==st||force){ shape=st; offer(); if(st==='off'||over)sheet(false); root.dataset.me=st; paint();
-      box.innerHTML=st==='bench'?`${myOn?'':`<strong class="mv-rate num bench">${esc(my.num)}</strong>`}<div class="mv-wait"><b>${T('You are on the bench','Estás en el banco')}</b><span data-w></span></div>${myOn?`<button type="button" class="mv-jump" data-jump>${T('Jump to when I come on','Ir a cuando entro')}</button>`:''}`:
+      box.innerHTML=st==='bench'?`${myOn?'':`<strong class="mv-rate num bench">${esc(my.num)}</strong>`}<div class="mv-wait"><b>${T('You are on the bench','Estás en el banco')}</b><span data-w></span></div>${myOn&&!live?`<button type="button" class="mv-jump" data-jump>${T('Jump to when I come on','Ir a cuando entro')}</button>`:''}`:
         `<strong class="mv-rate num"></strong><div class="mv-who"><b><i class="mv-dot" style="background:${mark}"></i>${esc(my.name)}</b><div class="mv-en"><div><i></i></div></div><span data-e></span></div><div class="mv-stats"></div>`;
       for(const b of root.querySelectorAll('[data-order],[data-pick]'))b.disabled=st==='off'||st==='bench'&&!myOn||over }
     if(st==='bench'){ const left=myOn?myOn.at-c:0; put(box.querySelector('[data-w]'),'textContent',!myOn?T('The coach does not plan to use you tonight.','El técnico no piensa ponerte hoy.'):left<=5?T('Get ready, you go on any moment.','Preparate, entrás en cualquier momento.'):T(`Expected on around minute ${myOn.at}.`,`Entrarías cerca del minuto ${myOn.at}.`)) }
@@ -295,7 +298,7 @@ function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,
     const cur=orders.find(o=>o.id===p?.order)||orders[0];
     put($('[data-pick]'),'textContent',T(...cur.name));
     for(const b of root.querySelectorAll('[data-order]'))put(b,'ariaPressed',String(st!=='off'&&b.dataset.order===cur?.id));
-    put($('.mv-hint'),'textContent',st==='bench'?(!myOn?'':chosen||p?.order!==orders[0].id?T('You will come on with this instruction.','Vas a entrar con esta instrucción.'):T('Choose now how you will play when you come on.','Elegí desde ahora cómo vas a jugar cuando entres.')):st==='off'?'':cur?T(...cur.text):T('Pick how you want to play.','Elegí cómo querés jugar.'));
+    put($('.mv-hint'),'textContent',live&&sentT>0&&st!=='off'?T('Sent. Your player hears it in a moment.','Enviado. Tu jugador lo escucha enseguida.'):st==='bench'?(!myOn?'':chosen||p?.order!==orders[0].id?T('You will come on with this instruction.','Vas a entrar con esta instrucción.'):T('Choose now how you will play when you come on.','Elegí desde ahora cómo vas a jugar cuando entres.')):st==='off'?'':cur?T(...cur.text):T('Pick how you want to play.','Elegí cómo querés jugar.'));
   }
 
   // ---- the coach: style, formation and changes, on a sheet that stops the match ----
@@ -309,14 +312,14 @@ function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,
     menu=on; const box=$('.mv-plays'); box.hidden=!on; if(!on){ out=null; last=performance.now(); acc=0; bench(); return }
     const S=Match.STYLES, tm=m.teams[side], foe=m.teams[1-side].style, vs=k=>S[k].beats===foe?[1,T('beats theirs','le gana a la de ellos')]:S[foe].beats===k?[-1,T('loses to theirs','pierde con la de ellos')]:[0,T('even','parejo')], waits=plan(), n=leftOver(), y=box.querySelector('.boss')?.scrollTop||0;
     const role=r=>T(...ROLES[r].short), row=(p,k)=>{ const w=waits.find(s=>s.off===p.id||s.on===p.id), used=!p.on&&p.from>=0; return `<button type="button" data-${k}="${esc(p.id)}" aria-pressed="${k==='off'&&out===p.id}" ${w||used||k==='on'&&!out||n<=0?'disabled':''}><b>${role(k==='off'?p.role:p.spec.role)}</b><span>${esc(p.spec.name)}<small>${w?(k==='off'?T('about to go off','por salir'):T('about to go on','por entrar')):used?T('already went off','ya salió'):k==='off'?`<i class="${p.energy>=70?'':p.energy>45?'mid':'low'}" style="width:${Math.round(p.energy*.4)}px"></i>${Math.round(p.energy)}%`:T('level ','nivel ')+Math.round(Player.overall(p.spec.attrs,out?m.byId.get(out).role:p.spec.role))}</small></span>${k==='off'?`<strong class="num">${p.rating.toFixed(1)}</strong>`:''}</button>` };
-    box.innerHTML=`<header><h2>${T('Your changes','Tus cambios')}</h2><p>${T('The match waits for you.','El partido te espera.')}</p><button type="button" data-shut aria-label="${T('Close','Cerrar')}">×</button></header><div class="boss">
+    box.innerHTML=`<header><h2>${T('Your changes','Tus cambios')}</h2><p>${live?sentT>0?T('Sent to the pitch.','Ya se lo dijeron al equipo.'):T('The match goes on while you decide.','El partido sigue mientras decidís.'):T('The match waits for you.','El partido te espera.')}</p><button type="button" data-shut aria-label="${T('Close','Cerrar')}">×</button></header><div class="boss">
       <h3>${T('Style. They play: ','Estilo. Ellos juegan: ')}${styleName(1-side).toLowerCase()}</h3><div class="three">${Object.keys(S).map(k=>{ const [g,t]=vs(k); return `<button type="button" data-style="${k}" aria-pressed="${tm.style===k}"><b>${T(...S[k].name)}</b><small class="${g>0?'yes':g<0?'no':''}">${t}</small></button>` }).join('')}</div>
       <h3>${T('Formation','Formación')}</h3><div class="four">${["433","442","4231","352"].map(k=>`<button type="button" data-shape="${k}" aria-pressed="${tm.S===Match.SHAPES[k]}"><b>${[...k].join('-')}</b></button>`).join('')}</div>
       <h3>${n>0?T(`Substitutions, ${n} left`,n===1?'Te queda 1 cambio':`Te quedan ${n} cambios`):T('No substitutions left','No te quedan cambios')}</h3><p>${n<=0?'':out?T(`${esc(specs.get(out).name)} goes off. Who goes on?`,`Sale ${esc(specs.get(out).name)}. ¿Quién entra?`):T('Tap who goes off, then who goes on. They change at the next stoppage. Under 70% of energy a man plays worse.','Tocá quién sale y después quién entra. Cambian cuando se para el juego. Con menos de 70% de energía se juega peor.')}</p>
       <div class="two-l"><div>${tm.list.map(p=>row(p,'off')).join('')}</div><div>${m.players.filter(p=>p.team===side&&!p.on).map(p=>row(p,'on')).join('')}</div></div></div>`;
     box.querySelector('.boss').scrollTop=y;
   }
-  const order=q=>{ if(Match.apply(m,q)===false)return false; onOrder?.(q); snd('tone',520,.08,'triangle',.08); return true };
+  const order=q=>{ if(live){ live.send(q); sentT=3; snd('tone',520,.08,'triangle',.08); return true } if(Match.apply(m,q)===false)return false; onOrder?.(q); snd('tone',520,.08,'triangle',.08); return true };
   // Left to the assistant when the coach skips to the end: he changes the most tired men from minute 60 on.
   function assistant() {
     let n=leftOver(); const busy=new Set(plan().flatMap(s=>[s.off,s.on])), bench=m.players.filter(p=>p.team===side&&!p.on&&p.from<0&&p.spec.role!=='GK'&&!busy.has(p.id));
@@ -427,11 +430,13 @@ function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,
 
   // ---- clock ----
   // a card stops the match, except in the pauses the match has anyway: people walk back, the ten minutes stay ten
-  const stalled=()=>hold>0&&m.phase!=='goal'&&m.phase!=='half';
+  let bossT=0; const stalled=()=>!live&&hold>0&&m.phase!=='goal'&&m.phase!=='half';
   function frame(now) {
     if(closed)return; raf=requestAnimationFrame(frame);
     const real=Math.min(.1,Math.max(0,(now-last)/1000)); last=now; if(document.hidden)return;
-    if(rep)return rerun(real); if(menu)return draw(1,0);
+    if(rep)return rerun(real); if(menu&&!live)return draw(1,0);
+    if(sentT>0)sentT-=real;
+    if(live&&!quiet&&!over){ const n=live.now(); if(n<0){ if(!wait0){ wait0=true; show('wait',`<h2>${T('The teams walk out','Salen los equipos')}</h2>`,60) } } else { if(wait0){ wait0=false; hide() } if(n-m.t>12&&!Match.done(m)){ target=n; setQuiet(true); show('wait',`<h2>${T('Catching up','Poniéndote al día')}</h2>`,0) } } }
     const t0=performance.now();
     for(let i=timers.length;i--;)if((timers[i].s-=real)<=0)timers.splice(i,1)[0].fn();
     minorT-=real; if(sureT>0&&(sureT-=real)<=0)sure(false);
@@ -440,10 +445,10 @@ function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,
     if(quiet){ // running ahead: as many steps as fit in a slice of the frame, so the phone never freezes
       const stop=performance.now()+11, ahead=()=>!Match.done(m)&&(jump?!mine().on:m.t<target-1e-6); do{ for(let i=0;i<20&&ahead();i++)advance() }while(ahead()&&performance.now()<stop); acc=0;
       if(!Match.done(m)&&!ahead()){ jump=false; setQuiet(false); hide(); hud(true); onCard() } }
-    else if(!over&&!stalled()){ acc+=real*RATE*speed; let n=0; while(acc>=DT&&n<MAX_STEPS&&!stalled()&&!Match.done(m)){ advance(); acc-=DT; n++ } if(acc>=DT)acc=acc%DT }
+    else if(!over&&!stalled()){ if(live)acc=Math.max(0,live.now()-m.t); else acc+=real*RATE*speed; let n=0; while(acc>=DT&&n<MAX_STEPS&&!stalled()&&!Match.done(m)){ advance(); acc-=DT; n++ } if(acc>=DT)acc=acc%DT }
     if(!over&&Match.done(m)&&!hold&&!soon)atEnd();
     draw(over?1:Math.min(1,acc/DT),real);
-    if((hudT-=real)<=0){ hudT=.2; hud() }
+    if((hudT-=real)<=0){ hudT=.2; hud(); if(live&&menu&&coach&&(bossT=(bossT+1)%6)===0)boss(true) }
     cost+=(performance.now()-t0-cost)*.05;
   }
 
@@ -466,7 +471,7 @@ function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,
     else if('skip' in d){ if(over||quiet)return; if(sureT<=0)return sure(true); sure(false); if(coach)assistant(); soon=null; setQuiet(true); target=Infinity; show('wait',`<h2>${T('Playing it out','Jugando lo que queda')}</h2>`,0) }
     else if('pick' in d)sheet(!root.classList.contains('open'));
     else if('jump' in d){ if(over||quiet||where()!=='bench')return; sheet(false); hide(); soon=null; jump=true; setQuiet(true); show('wait',`<h2>${T('On to your minute','Vamos a tu minuto')}</h2>`,0) }
-    else if(d.order&&(where()==='on'||where()==='bench'&&myOn)){ const o=d.order; chosen=true; sheet(false); if(mine()?.order===o)return hud(); const t=m.t; if(Match.instruct(m,me,o)===false)return; onOrder?.({t,order:o}); snd('tone',520,.08,'triangle',.08); hud() }
+    else if(d.order&&(where()==='on'||where()==='bench'&&myOn)){ const o=d.order; chosen=true; sheet(false); if(mine()?.order===o)return hud(); const t=m.t; if(live){ live.send({order:o}); sentT=3; snd('tone',520,.08,'triangle',.08); return hud() } if(Match.instruct(m,me,o)===false)return; onOrder?.({t,order:o}); snd('tone',520,.08,'triangle',.08); hud() }
   }
   const wake=()=>{ last=performance.now(); acc=0 };
   const watch=new ResizeObserver(layout);
@@ -478,7 +483,8 @@ function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,
   document.fonts?.load(`900 12px ${FACE}`).then(()=>{ if(!closed)for(const k of looks.values())k.made.clear() },()=>{});
   if(quiet){ setQuiet(true); show('wait',`<h2>${T('Catching up','Poniéndote al día')}</h2>`,0) }
   raf=requestAnimationFrame(frame);
-  return {close, peek:()=>({m,cost,W,H,k:cam?.k,rails,looks,skin,ball,whole,clips,rep}) };
+  const feedLog=l=>{ let ok=true; for(const q of l){ if(q.t<m.t-1e-6)ok=false; else queue.push(q) } queue.sort((a,b)=>a.t-b.t); return ok };
+  return {close, feed:feedLog, peek:()=>({m,cost,W,H,k:cam?.k,rails,looks,skin,ball,whole,clips,rep}) };
 }
 window.MatchView={sum,chip,open,strips,verdict};
 }

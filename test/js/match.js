@@ -777,7 +777,8 @@ function reshape(m,t,id,ids){
   tm.S=S; tm.list=l; l.forEach((p,i)=>{ p.slot=i; p.role=S[i].role; p.mark=null }); lineup(m); if(m.re&&m.re.team===t&&!l[0].hands&&m.re.kind==='goalkick')m.re.taker=l[0]; tune(m); return true;
 }
 // One entry of the match log. me: the player whose instructions carry no name.
-function apply(m,q,me){ return q.on?sub(m,q.off,q.on):q.shape?reshape(m,q.team,q.shape,q.ids):q.style?style(m,q.team,q.style):instruct(m,q.id||me,q.order) }
+// boss: a person coaches this side in the shared league. His first change of players cancels the ones his assistant had planned.
+function apply(m,q,me){ if(q.on&&q.boss!=null)m.subs=m.subs.filter(s=>s.live||m.byId.get(s.off)?.team!==q.boss); return q.on?sub(m,q.off,q.on):q.shape?reshape(m,q.team,q.shape,q.ids):q.style?style(m,q.team,q.style):instruct(m,q.id||me,q.order) }
 function finish(m){ while(m.phase!=='end')step(m); return m }
 function result(m){
   const players={}; for(const p of m.players){ const s=p.stats,to=p.on?m.t:p.to; players[p.id]={rating:p.from<0?null:p.rating,min:p.from<0?0:Math.round((to-p.from)/20),...s,dist:Math.round(s.dist)}; if(p.spec.real){ players[p.id].acc=p.acc; if(p.why)players[p.id].why=p.why } }

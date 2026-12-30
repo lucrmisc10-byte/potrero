@@ -318,7 +318,7 @@ function report(el,ctx) {
     const risk=m?.started?T('In danger. ','En peligro. '):'';
     return risk+(sel.need===0?T('Do your three drills tomorrow and you start.','Hacé los tres ejercicios mañana y sos titular.'):sel.need!=null?T(`Average ${sel.need} in training tomorrow and you start ahead of ${who}.`,`Con promedio de ${sel.need} en el entrenamiento de mañana, arrancás vos y no ${who}.`):T(`${who} is out of reach tomorrow, even with perfect training.`,`Mañana ${who} está fuera de alcance, aun entrenando perfecto.`)) })();
   const legend=Math.round(S.career.legend), rk=Sim.rank(S), nx=Sim.RANKS[rk+1], opp=r.next&&(r.next.home===S.club?r.next.away:r.next.home);
-  const stage=L=>L.phase==='playoff'?PLAYOFF(L.stage):T('Matchday ','Fecha ')+(L.day+1);
+  const stage=L=>L.phase==='friendly'?T('Friendly','Amistoso'):L.phase==='playoff'?PLAYOFF(L.stage):T('Matchday ','Fecha ')+(L.day+1);
   // duels: one row per kind of play, most frequent first, and friends met tonight
   const kinds={}, met={}; for(const d of r.duels||[]){ const v=MatchView.verdict(d,'me'), k=kinds[v.title]=kinds[v.title]||{n:0,w:0,sum:0,luck:true,drill:v.drill}; k.n++; if(v.won)k.w++; k.sum+=v.me.total; k.his=(k.his||0)+v.foe.total; if(v.card.n)k.luck=false; if(v.card.phys)k.phys=true;
     for(const f of d.foes)if(f.friend){ const g=met[f.id]=met[f.id]||{name:f.name,w:0,l:0}; d.won?g.w++:g.l++ } }

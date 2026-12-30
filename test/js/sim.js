@@ -49,7 +49,7 @@ function book(t,h,a,x,y) {
 const standings=S=>CLUBS.map(c=>({id:c.id,...S.table[c.id]})).sort((a,b)=>b.pts-a.pts||(b.gf-b.gc)-(a.gf-a.gc)||b.gf-a.gf||(a.id<b.id?-1:1));
 function nextMatch(S) {
   if (S.phase==='league') return S.fixture[S.half*MATCHDAYS+S.day].find(m=>m.includes(S.club));
-  if (S.phase==='playoff') { const i=S.bracket.indexOf(S.club), a=S.bracket[i&~1], b=S.bracket[i|1]; return S.seed[a]<S.seed[b]?[a,b]:[b,a] }
+  if (S.phase==='playoff') { const i=S.bracket.indexOf(S.club); if(i<0)return (S.friendly||[]).find(m=>m.includes(S.club))||null; const a=S.bracket[i&~1], b=S.bracket[i|1]; return S.seed[a]<S.seed[b]?[a,b]:[b,a] }
   return null;
 }
 // next matchday this tournament against a club, or 0
@@ -58,7 +58,7 @@ function meets(S,club) {
   for (let d=S.day;d<MATCHDAYS;d++) if (S.fixture[S.half*MATCHDAYS+d].some(m=>m.includes(S.club)&&m.includes(club))) return d+1;
   return 0;
 }
-const label=S=>({year:S.year,half:S.half,day:S.day,phase:S.phase,stage:S.stage});
+const label=S=>({year:S.year,half:S.half,day:S.day,phase:S.friendly&&S.phase==='playoff'&&!S.bracket.includes(S.club)?'friendly':S.phase,stage:S.stage});
 
 // ---- me ----
 const rawOverall=S=>Player.overall(S.attrs,S.role), overall=S=>Math.round(rawOverall(S));
@@ -112,7 +112,7 @@ function myScore(S,avg) {
 }
 // Everyone available at a club tonight, with tonight's score and sharpness.
 function available(S,club,friends) {
-  const mine=club===S.club, list=Squads.of(S,club).map(p => { const day=U.clamp(U.rng(U.hash(S.world,S.year,S.half,dayIndex(S),p.id)).norm(0,1),-2,2), m=mine&&S.mates[p.id];
+  const mine=club===S.club, list=Squads.of(S,club).map(p => { const day=U.clamp(U.rng(U.hash(S.world,S.year,S.half,dayIndex(S),p.id)).norm(0,1),-2,2), m=(mine||S.shared)&&S.mates[p.id];
     return {...p,mult:1+day*.012,score:p.ovr+day*1.3+(m&&m.apps>1?clamp(vsUsual(S,p.role,m.sum/m.apps),-2.5,2.5):0)} });
   for (const f of friends.filter(f=>f.club===club&&ROLES[f.role])) {
     // a friend takes the shirt of the weakest squad player in that role
@@ -120,7 +120,8 @@ function available(S,club,friends) {
     const b=f.body||{}, ovr=Player.overall(f.attrs,f.role), mult=friendMult(f);
     // friends always start, unless they fight me for the same place: then the better score plays
     list.push({id:'f-'+f.id,name:f.name,num:+f.num||0,role:f.role,side:sided(f.role)?(f.side==='L'||f.side==='R'?f.side:b.foot||'R'):'C',foot:b.foot||'R',weak:b.weak||3,h:b.h||178,w:b.w||74,age:f.age,attrs:f.attrs,ovr,friend:true,cards:f.cards,mult:tonight(mult),
-      score:ovr+(mult-1)*40+(mine&&f.role===S.role?0:100)});
+      // in the shared league everybody is judged alike, me included: total is the coach's mark for him, sent by the server
+      score:f.total??ovr+(mult-1)*40+(mine&&f.role===S.role?0:100)});
   }
   return list;
 }
@@ -161,7 +162,7 @@ function outlook(S) {
   return {avg:sum>0?sum/3:null,guess:true};
 }
 // The first night of a career. Nobody forgets a debut, so it does not depend on beating anyone.
-const isDebut=S=>!S.career.apps&&!(S.hist||[]).length&&S.phase==='league'&&S.day===0&&S.age===START_AGE;
+const isDebut=S=>!S.career.apps&&!(S.hist||[]).length&&(S.shared||S.phase==='league'&&S.day===0)&&S.age===START_AGE;
 // How many good training days (80) until the place is mine, or null if that is more than 15: a count like 42 only discourages.
 function daysToPlace(S,gapGood) {
   const R=ROLES[S.role], start=rawOverall(S); let attrs=S.attrs;
@@ -252,16 +253,18 @@ function fullTime(S,result) {
   const {setup,start,status,why}=S.live, home=setup.home.club, away=setup.away.club, atHome=home===S.club, opp=atHome?away:home;
   const [x,y]=result.score, us=atHome?x:y, them=atHome?y:x, r=nightRng(S,'night'), lab=label(S), day=dayIndex(S), drills=drillsToday(S), avg=trainAvg(S);
   let won=us>them, pens=null;
-  if (S.phase==='playoff'&&x===y) { pens=shootout(r,clamp((str(S,home)-str(S,away))/400,-.04,.04)); won=(pens[0]>pens[1])===atHome }
+  if (S.shared) { pens=result.pens||null; if(pens)won=(pens[0]>pens[1])===atHome }
+  else if (S.phase==='playoff'&&x===y) { pens=shootout(r,clamp((str(S,home)-str(S,away))/400,-.04,.04)); won=(pens[0]>pens[1])===atHome }
 
   // my numbers and my team-mates'
   const P=result.players||{}, raw=P[ME], me=raw&&raw.min>0?{...raw,started:start,min:Math.round(raw.min),rating:Math.round(raw.rating*10)/10,clean:them===0&&raw.min>=60&&['GK','CB','FB'].includes(S.role)}:null;
-  for (const p of [...(atHome?setup.home:setup.away).players,...(atHome?setup.home:setup.away).bench]) { const s=P[p.id]; if(!s||!(s.min>0)||p.id===ME)continue;
+  for (const p of [...(atHome?setup.home:setup.away).players,...(atHome?setup.home:setup.away).bench]) { const s=P[p.id]; if(S.shared||!s||!(s.min>0)||p.id===ME)continue;
     const m=S.mates[p.id]=S.mates[p.id]||{apps:0,goals:0,assists:0,sum:0}; m.apps++; m.goals+=s.goals||0; m.assists+=s.assists||0; m.sum=Math.round((m.sum+s.rating)*10)/10 }
-  let best=null; for (const p of [setup.home,setup.away].flatMap(t=>[...t.players,...t.bench].map(q=>({...q,club:t.club})))) { const s=P[p.id]; if(s&&s.min>=75&&p.id!==ME&&NIGHT[p.role])learnUsual(S,p.role,s.rating); if(s&&s.min>=20&&(!best||s.rating>best.rating))best={id:p.id,name:p.name,club:p.club,rating:Math.round(s.rating*10)/10} }
+  let best=null; for (const p of [setup.home,setup.away].flatMap(t=>[...t.players,...t.bench].map(q=>({...q,club:t.club})))) { const s=P[p.id]; if(!S.shared&&s&&s.min>=75&&p.id!==ME&&NIGHT[p.role])learnUsual(S,p.role,s.rating); if(s&&s.min>=20&&(!best||s.rating>best.rating))best={id:p.id,name:p.name,club:p.club,rating:Math.round(s.rating*10)/10} }
 
   // the other matches of the night
-  if (S.phase==='league') { for (const [i,j] of S.fixture[S.half*MATCHDAYS+S.day]) book(S.table,i,j,...(i===home&&j===away?[x,y]:quick(S,i,j,r))) }
+  if (S.shared) {} // the server books the night once for everybody
+  else if (S.phase==='league') { for (const [i,j] of S.fixture[S.half*MATCHDAYS+S.day]) book(S.table,i,j,...(i===home&&j===away?[x,y]:quick(S,i,j,r))) }
   else { const next=[]; for (let i=0;i<S.bracket.length;i+=2) { const p=S.bracket[i],q=S.bracket[i+1];
       if(p===S.club||q===S.club)next.push(won?S.club:opp); else { const [g1,g2]=quick(S,p,q,r); next.push(g1>g2||(g1===g2&&r()<.5)?p:q) } } S.bracket=next }
 
@@ -292,6 +295,7 @@ function fullTime(S,result) {
   const report={duels,home,away,score:[x,y],pens,won,label:lab,me,before,after:{...S.attrs},parts:g.parts,growth:growthBySkill(g.parts),ovrBefore,ovrAfter,legend,legendParts,fav,status,why,best,next:null,phase:null,title:false};
 
   // move the season on
+  if (S.shared) return report;
   if (S.phase==='league') { S.day++;
     if (S.day>=MATCHDAYS) { const top=standings(S).slice(0,16).map(q=>q.id); S.seed=Object.fromEntries(top.map((id,i)=>[id,i+1]));
       S.bracket=[1,16,8,9,4,13,5,12,2,15,7,10,3,14,6,11].map(n=>top[n-1]); S.stage=0;
@@ -302,7 +306,7 @@ function fullTime(S,result) {
 }
 const near=(S,club)=>{ const gap=rawOverall(S)-weakest(S,club); return gap>=0?'starter':gap>-2.5?'rotation':'bench' };
 function endTournament(S,r) {
-  while (S.bracket.length>1) { const n=[]; for(let i=0;i<S.bracket.length;i+=2){const p=S.bracket[i],q=S.bracket[i+1]; n.push(r()<1/(1+Math.exp((str(S,q)-str(S,p))/9))?p:q)} S.bracket=n }
+  while (!S.shared&&S.bracket.length>1) { const n=[]; for(let i=0;i<S.bracket.length;i+=2){const p=S.bracket[i],q=S.bracket[i+1]; n.push(r()<1/(1+Math.exp((str(S,q)-str(S,p))/9))?p:q)} S.bracket=n }
   const run=S.run, champ=S.bracket[0], mine=champ===S.club, pos=standings(S).findIndex(q=>q.id===S.club)+1, avg=run.apps?run.rating/run.apps:0;
   if (mine) { S.career.titles.push([S.half,S.year,S.club]); S.career.legend+=Math.round(LEGEND.title*clamp((run.min||0)/(MATCHDAYS*45),0,1)*(S.club===S.fav?LEGEND.fav:1)) }
   S.career.log.unshift({half:S.half,year:S.year,club:S.club,apps:run.apps,goals:run.goals,assists:run.assists||0,avg,pos,mine,ovr:overall(S)});
@@ -371,5 +375,7 @@ function tidy(S) {
   if(S.pend?.d==='rondo'&&picked(S).length>=PICKS)S.pend.d='physical';
   turn(S.cards); if(S.deck)turn(S.deck.c); if(me)turn(me.cards); return S;
 }
-window.Sim={league:{freshSeed,fixture,emptyTable,str,quick,book,nightRng,dayIndex,shootout,label},tidy,MATCHDAYS,RANKS,LABELS,LEGEND,clamp,newCareer,migrate,nextMatch,meets,transfer,standings,overall,value,rank,str,drillsToday,trainAvg,selection,squad,kickoff,fullTime,projection,picked,PICKS,cardsOf};
+// for the server of the shared league (server.js)
+const shared={team,mySelection,myScore,learnUsual,endTournament,emptyRun,trainAvg,tonight,rawOverall,NIGHT,ME,isDebut,LIFT};
+window.Sim={shared,league:{freshSeed,fixture,emptyTable,str,quick,book,nightRng,dayIndex,shootout,label},tidy,MATCHDAYS,RANKS,LABELS,LEGEND,clamp,newCareer,migrate,nextMatch,meets,transfer,standings,overall,value,rank,str,drillsToday,trainAvg,selection,squad,kickoff,fullTime,projection,picked,PICKS,cardsOf};
 }

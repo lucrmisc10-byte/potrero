@@ -1,0 +1,252 @@
+// Ties everything together: the save file, the daily flow, and the simpler screens.
+{
+const {$,$$,esc}=U, {kit,scene}=Art, view=$('#view'), nav=$('#nav');
+const KEY='potrero-v2', OLD='potrero-striker-v1', LIVE=window.LIVE||null; // LIVE: the shared league (live.js), where the server keeps everything
+let S=null, past={legend:0,careers:0}, meta={}, stamp=0, tab='today', busy=false, by='form', closeMatch=null;
+// K: the coach's career, {n: careers started, C}. One life at a time: becoming a coach retires the player for good, so S and
+// K.C are never both there, except in saves from before that rule, which are asked once (see choose).
+// mode: 'coach' while coaching, or while reading the page that offers it
+let K=null, mode='player'; try{ localStorage.removeItem('potrero-mode') }catch{}
+// meta: draft = the body you were dealt, reroll = the day you used your reroll, seen = drills you have been taught
+
+// While we try things out anyone may draw bodies without limit. Set to false for the real rule: one redraw a day.
+const TESTING=!LIVE;
+
+// ---------- save file ----------
+const upgrade=s=>{ try{ return s&&s.v===1?Sim.migrate(s):s&&s.v===2?Sim.tidy(s):null }catch(e){ console.error(e); return null } };
+function coachOf(d) { const k=d?.coach; return k&&k.n>0&&(!k.C||k.C.v===1&&Array.isArray(k.C.squad))?(k.C&&Coach.mend(k.C),k):null }
+if(LIVE)meta=LIVE.kept.meta||{};
+else try{
+  const d=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem(OLD)||'null');
+  if(d){ S=upgrade(d.S); past=d.past||past; meta=d.meta||{}; K=coachOf(d); stamp=d.t||0; if(d.lang)Lang.set(d.lang) }
+}catch{}
+const blob=()=>({S,past,meta,...(K?{coach:K}:{})}), farK=k=>k?k.n*1e5+Coach.far(k.C):0;
+function adoptCoach(d) { const k=coachOf(d); if(farK(k)<=farK(K)+1e-6)return false; if(mode==='coach')CoachUI.stop(); K=k; if(mode==='coach'){ if(!K.C)mode='player'; local(); render(); top_() } return true }
+// How far a career has come. Between two copies the one further on wins, whatever the clocks say, so an old tab
+// or a phone left open can never undo days played elsewhere.
+const far=(s,p)=>(p?.careers||0)*1e6+(s?1+s.year*200+(s.half?100:0)+(s.phase==='retired'?90:s.phase==='window'?80:s.day+(s.phase==='playoff'?20+s.stage:0))+Object.keys(s.train||{}).length/10+Object.keys(s.cards||{}).length/100+(s.live?.5:0):0);
+let stopDrill=null;
+function adopt(d,t) { // take over a copy that is further on; returns true when it did
+  adoptCoach(d);
+  const s=upgrade(d?.S), mine=far(S,past), theirs=far(s,d?.past); if(!d||d.S&&!s||theirs<mine||theirs===mine&&(!(t>stamp)||busy))return false;
+  if(theirs===mine&&JSON.stringify({S:s,past:d.past,meta:d.meta})===JSON.stringify({S,past,meta}))return false;
+  closeMatch?.close(); closeMatch=null; stopDrill?.stop(); stopDrill=null; if(mode==='player')view.classList.remove('full'); busy=false;
+  S=s; past=d.past||past; meta=d.meta||{}; stamp=+t||Date.now(); tab='today'; local(); if(mode==='player'){ render(); top_() } return true;
+}
+const stored=()=>{ if(LIVE)return null; try{ return JSON.parse(localStorage.getItem(KEY)||'null') }catch{ return null } };
+addEventListener('storage',e=>{ if(e.key===KEY&&e.newValue){ const d=stored(); d&&adopt(d,d.t) } });
+const local=()=>{ if(LIVE)return LIVE.keep({meta,lang:Lang.code,pend:S?.pend?{...S.pend,night:LIVE.state?.W.night,uid:Group.id}:null}); try{ localStorage.setItem(KEY,JSON.stringify({...blob(),lang:Lang.code,t:stamp})) }catch{} };
+const sync=()=>Group.sync(S,past,{t:stamp,json:JSON.stringify(blob())},K?.C);
+const save=()=>{ if(LIVE)return local(); const d=stored(); if(d)adoptCoach(d); if(d&&far(d.S,d.past)>far(S,past)+1e-6&&adopt(d,d.t))return; stamp=Date.now(); local(); sync() };
+const mates=()=>Group.joined?Group.friends().filter(f=>f.attrs):[]; // friends who can really appear in matches
+const today_=()=>{ const d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate() };
+
+// ---------- small shared bits ----------
+const half=h=>h?'Clausura':'Apertura';
+const STAGE=()=>[T('Round of 16','Octavos'),T('Quarter-final','Cuartos'),T('Semi-final','Semifinal'),'Final'];
+const T0=()=>{ const n=new Date(),d=new Date(n); d.setUTCHours(24,0,0,0); const s=Math.floor((LIVE?LIVE.left():d-n)/1000),p=x=>String(x).padStart(2,'0'); return p(Math.floor(s/3600))+':'+p(Math.floor(s/60)%60)+':'+p(s%60) }; // 21:00 in Buenos Aires = 00:00 UTC
+setInterval(()=>{const e=$('#cd'); if(e)e.textContent=T0()},1000);
+const dec=x=>{ const s=(+x).toFixed(1); return Lang.code==='es'?s.replace('.',','):s };
+const top_=()=>{view.scrollTop=0};
+const names=a=>a.map(f=>esc(f.name)).join(', ');
+const ready=a=>a.map(f=>`${esc(f.name)} (${f.trained?T('trained','entrenó'):T('has not trained','no entrenó')})`).join(', ');
+const here=club=>{ const f=Group.joined?Group.at(club):[]; return f.length?`, ${T('with','con')} ${names(f)}`:'' };
+const icon=(d,w=38,c='#fff')=>`<svg viewBox="0 0 40 40" width="${w}" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${Drills[d].info.icon}</svg>`;
+
+// where a drill decides plays in the match
+const USED={run:['your runs in behind','tus piques'],control:['balls you receive with a rival on you','las que recibís marcado'],finish:['your shots','tus remates'],pass:['your key passes','tus pases clave'],cross:['your crosses','tus centros'],dribble:['your dribbles','tus gambetas'],header:['your headers','tus cabezazos'],tackle:['your tackles','tus quites'],intercept:['passes you try to cut out','los pases que intentás cortar'],saves:['shots at your goal','los remates a tu arco'],claim:['high balls in your box','las pelotas altas en tu área'],block:['shots and crosses you block','los remates y centros que tapás'],mark:['runs you track','los piques que seguís'],rondo:['how many of your simple passes arrive','cuántos de tus pases simples llegan'],physical:['every play you did not train today, at three quarters of the score','todas las jugadas que hoy no entrenaste, a tres cuartos del puntaje']};
+const cards=h=>h&&h.length?`<span class="hand">${h.map(x=>`<b class="num ${x==null?'':x>=75?'hi':x<40?'lo':''}">${x??'?'}</b>`).join('')}</span>`:'';
+const trains=d=>(TRAINS[d]||[]).map(k=>T(...SKILLS[k])).join(', ');
+const often=(role,d)=>{ const n=ROLES[role].plays[d]||0; if(d==='rondo')return T('Decides how many of your simple passes arrive','Decide cuántos de tus pases simples llegan'); return n?T(`About ${n} a night`,n===1?'Más o menos 1 por noche':`Unas ${n} por noche`):T('Less than 1 a night','Menos de 1 por noche') };
+
+// a button that asks once before doing it, and forgets the question after a few seconds
+const twice=(b,ask,go)=>{ const was=b.textContent; let t=0; const reset=()=>{clearTimeout(t);t=0;b.textContent=was}; b.onclick=()=>{ if(t){reset();return go()} b.textContent=ask; t=setTimeout(reset,5000) } };
+// a hurried double tap must not press the next screen's button, which sits in the same place
+let tap={t:-1e9,x:0,y:0}; document.addEventListener('click',e=>{ if(!e.detail)return; const n=performance.now(), same=n-tap.t<380&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<30; tap={t:n,x:e.clientX,y:e.clientY}; if(same&&!e.target.closest('input,select,label')){e.stopPropagation();e.preventDefault()} },true);
+
+// ---------- screens ----------
+function render() {
+  if(LIVE&&!busy&&!CoachUI.busy&&LIVE.cover())return;
+  if(K?.C){ if(S?.phase==='retired'){ K.C.played=hangUp(); save() } if(S)return choose(); mode='coach' }
+  if(mode==='coach')return CoachUI.show(desk);
+  document.documentElement.lang=Lang.code; nav.hidden=!S||busy; if(busy)return;
+  if(!S)return onboarding();
+  if(S.live)return matchDay(true);
+  nav.innerHTML=[['today',T('Today','Hoy')],['squad',T('Squad','Plantel')],['table',S.phase==='playoff'?'Playoffs':T('Table','Tabla')],['group',LIVE?T('People','Gente'):T('Friends','Amigos')],['me',T('Me','Yo')]].map(([k,n])=>`<button type="button" data-t="${k}" ${tab===k?'aria-current="page"':''}>${n}</button>`).join('');
+  $$('button',nav).forEach(b=>b.onclick=()=>{tab=b.dataset.t;top_();render()});
+  ({today:S.phase==='window'?market:S.phase==='retired'?retired:today,squad,table,group:LIVE?()=>LIVE.league(view):group,me})[tab]();
+}
+const setLang=()=>{ Lang.set(Lang.code==='es'?'en':'es'); save(); };
+function setMode(m) { mode=m; view.classList.remove('full'); tab='today'; render(); top_() }
+// The player's last act: his points stay in the all-time count, and the coach remembers who he was.
+function hangUp() { if(!S)return null; const c=S.career, p={age:S.age,year:S.year,num:S.num,club:S.club,apps:c.apps,goals:c.goals,titles:c.titles.length}; past={legend:past.legend+c.legend,careers:past.careers+1}; delete meta.draft; S=null; return p }
+// Same person, same day: neither his age nor the year changes, because everybody in the league lives in the same year.
+function hire({name,fav}) { if(LIVE)return LIVE.act('hire',{name,fav}); const p=hangUp(); K={n:(K?.n||0)+1,C:Coach.create({name,fav,year:p?.year,played:p})}; mode='coach'; save(); render(); top_() }
+function quitCoach() { if(LIVE){ mode='player'; return LIVE.act('quit') } K={n:K.n+1,C:null}; mode='player'; save(); render(); top_() }
+// saves from when both careers could go on side by side
+function choose() {
+  mode='player'; nav.hidden=true; const C=K.C, c=S.career;
+  view.innerHTML=`<div class="pad stack"><h1>${T('Player or coach?','¿Jugador o técnico?')}</h1><p>${T('You can no longer be both. Once you coach, your playing days are over. Choose which career goes on; the other one ends.','Ya no se puede ser las dos cosas. Cuando dirigís, se termina tu carrera de jugador. Elegí cuál sigue; la otra se termina.')}</p>
+  <div class="note stack"><h2>${T('Player','Jugador')}</h2><p>${esc(S.name)}, ${S.age} ${T('years old','años')}, ${esc(CLUB[S.club].name)}. ${c.apps} ${T('matches','partidos')}, ${c.goals} ${T('goals','goles')}.</p><button type="button" class="go" id="kp">${T('Keep playing','Seguir jugando')}</button></div>
+  <div class="note stack"><h2>${T('Coach','Técnico')}</h2><p>${esc(C.name)}${C.club?', '+esc(CLUB[C.club].name):''}. ${T('Rating','Puntaje')} ${C.rating}, ${C.career.games} ${T('matches','partidos')}, ${C.career.titles.length} ${T('titles','títulos')}.</p><button type="button" class="go" id="kc">${T('Keep coaching','Seguir dirigiendo')}</button></div></div>`;
+  twice($('#kp'),T('Tap again. The coach’s career ends.','Tocá de nuevo. Termina la de técnico.'),quitCoach); twice($('#kc'),T('Tap again. The player retires.','Tocá de nuevo. El jugador se retira.'),()=>{ C.played=hangUp(); mode='coach'; save(); render(); top_() });
+}
+const desk={get view(){return view},get nav(){return nav},get store(){return K},hire,quit(){CoachUI.stop();quitCoach()},get group(){return Group},get me(){return S},live:LIVE,clock:T0,save(){ LIVE?LIVE.flush(K.C):save() },quiet(){local()},lang(){setLang()},leave(){CoachUI.stop();setMode('player')},tableHTML,stage:i=>STAGE()[i],mute(m){meta.muted=m;save()}};
+
+function onboarding() {
+  if(LIVE){ const P=LIVE.state.me, day=()=>new Date(LIVE.now()-108e5).toISOString().slice(0,10), draw=n=>Player.draw(U.rng(U.hash(P.uid,'body',n))); let n=P.draft?.n||0;
+    Screens.onboarding(view,{draft:draw(n),clubs:CLUBS,canReroll:P.draft?.day!==day(),free:false,rerollText:T('You already used today\'s reroll. A new one tomorrow.','Ya usaste el cambio de hoy. Mañana tenés otro.'),onLang:setLang,onCoach:()=>setMode('coach'),
+      onReroll(){ LIVE.act('reroll',{},true); return draw(++n) },onDone(x){ tab='today'; LIVE.act('sign',x) }}); return top_() }
+  if(!meta.draft){ meta.draft=Player.draw(U.rng((Math.random()*2**32)>>>0)); local() }
+  Screens.onboarding(view,{ draft:meta.draft, clubs:CLUBS, canReroll:TESTING||meta.reroll!==today_(), free:TESTING,
+    rerollText:T('You already used today\'s reroll. A new one tomorrow.','Ya usaste el cambio de hoy. Mañana tenés otro.'),
+    onReroll(){ if(!TESTING&&meta.reroll===today_())return null; meta.reroll=today_(); meta.draft=Player.draw(U.rng((Math.random()*2**32)>>>0)); save(); return meta.draft },
+    onLang:setLang, onCoach:()=>setMode('coach'),
+    onDone({name,num,fav,role}){ S=Sim.newCareer({name:name||'Pibe',num:num||'9',fav,draft:meta.draft,role}); tab='today'; save(); render(); top_() } });
+  top_();
+}
+// Dropping a career keeps the same body: otherwise quitting would be a free reroll. Retiring earns a new draw.
+function endCareer(finished) { if(LIVE){ tab='today'; return LIVE.act('quit') } past={legend:past.legend+S.career.legend,careers:past.careers+1}; if(finished||TESTING)delete meta.draft; S=null; tab='today'; save(); render(); top_() }
+
+function today() {
+  const [h,a]=Sim.nextMatch(S), opp=h===S.club?a:h, ds=Sim.drillsToday(S), mine=Sim.picked(S), done=mine.length, all=done===ds.length, phys=S.cards?.physical;
+  const sel=Sim.selection(S,mates()), foes=mates().filter(f=>f.club===opp), pals=mates().filter(f=>f.club===S.club);
+  const boss=LIVE?.boss(S.club); if(boss)Object.assign(sel,{start:false,headline:T(`${boss.name} is your coach`,`${boss.name} es tu técnico`),why:T('A real person picks the eleven here. Train well and play well to convince them.','Acá los once los elige una persona. Entrená y jugá bien para convencerla.')});
+  // I choose any three, always from the list: no big button until they are done. Plays that are rare in my position are smaller
+  const row=d=>{ const f=Drills[d].info,s=S.train[d]; return `<button class="drill" type="button" data-d="${d}"><i style="background:${TINT[d]}">${icon(d)}</i><div><b>${f.name()}</b><span>${s!=null?cards(S.cards?.[d])||T('Counted. Tap to practise more.','Ya cuenta. Tocá para practicar.'):often(S.role,d)+'. '+T('Trains ','Entrena ')+trains(d).toLowerCase()+'.'}</span></div><strong class="num ${s==null?'play':''}">${s??T('Train','Entrenar')}</strong></button>` };
+  const [rec,less,rare]=ROLES[S.role].groups.map(g=>g.filter(d=>!mine.includes(d))), part=(l,en,es)=>l.length?`<h3>${T(en,es)}</h3>${l.map(row).join('')}`:'';
+  const small=rare.length?`<h3>${T('Rare in your position','Raras en tu puesto')}</h3><div class="mini">${rare.map(d=>`<button type="button" data-d="${d}"><i style="background:${TINT[d]}">${icon(d,28)}</i><b>${Drills[d].info.name()}</b></button>`).join('')}</div>`:'';
+  const physRow=`<button class="drill physical" type="button" data-d="physical"><i style="background:${TINT.physical}">${icon('physical')}</i><div><b>${Drills.physical.info.name()}</b><span>${phys?cards(phys):T('Covers every play you do not train, at 75%. No growth.','Cubre todas las jugadas que no entrenes, al 75%. No suma nivel.')}</span></div><strong class="num ${phys?'':'play'}">${phys?mean(phys):T('Train','Entrenar')}</strong></button>`;
+  const amist=LIVE&&S.phase==='playoff'&&!S.bracket.includes(S.club), when=amist?T('Friendly','Amistoso'):S.phase==='playoff'?STAGE()[S.stage]:T('Matchday ','Fecha ')+(S.day+1)+T(' of ',' de ')+Sim.MATCHDAYS;
+  view.innerHTML=`<div class="hero short ${all?'night':''}">${scene(CLUB[S.club],S.name,S.num,all)}<div class="top"><span>${half(S.half)} ${S.year}<br>${when}</span><span style="text-align:right">${esc(CLUB[S.club].name)}<br>${S.age} ${T('years old','años')}</span></div></div>
+  <div class="fix">${kit(opp)}<div><h2>${esc(CLUB[opp].name)}</h2><p>${S.phase==='playoff'&&S.stage>1&&!amist?T('Neutral ground','Cancha neutral'):h===S.club?T('At home','De local'):T('Away','De visitante')}</p></div><div class="r"><span class="num" id="cd">${T0()}</span><p>${T('to 21:00, Buenos Aires','para las 21, Buenos Aires')}</p></div></div>
+  ${foes.length||pals.length?`<div class="duel">${foes.length?`<b>${T('Against ','Contra ')}${ready(foes)}.</b> `:''}${pals.length?`${T('On your side: ','De tu lado: ')}${ready(pals)}.`:''}</div>`:''}
+  <div class="pad stack"><button class="pick ${sel.start?'in':'out'}" id="pk" type="button"><b>${esc(sel.headline)}</b><span>${esc(sel.why||'')}</span></button>
+  <h2>${all&&phys?T('Trained. Ready for tonight.','Entrenado. Listo para la noche.'):all?T('Your three are done','Ya hiciste las tres'):T(`Choose 3 skills to train (${done} of 3)`,`Elegí 3 habilidades para entrenar (${done} de 3)`)}</h2>
+  ${mine.map(row).join('')}
+  ${all?physRow:`${part(rec,'Recommended','Recomendadas')}${part(less,'Less common','Menos comunes')}${small}<h3>${T('And for everything else','Y para todo lo demás')}</h3>${physRow}`}
+  ${all&&phys||LIVE?'':`<button class="plain" id="go">${all?T('Play without physical training','Jugar sin el físico'):done||phys?T('Play without finishing training','Jugar sin terminar de entrenar'):T('Play untrained','Jugar sin entrenar')}</button>`}
+  <p class="sub">${T('Each score is a card for tonight: your first shot uses your first finishing score, the second uses the second. After three, one of them at random. Plays you did not train use your physical training, and without it they are 0 to 50 by luck. The rondo is different: its average is how many of your simple passes arrive. In the match your level and the situation are added to the card, so a total can go over 100. ','Cada puntaje es una carta para esta noche: tu primer remate usa tu primer puntaje de definición, el segundo usa el segundo. Después del tercero, una de las tres al azar. Lo que no entrenaste usa tu entrenamiento físico y, sin él, es 0 a 50 al azar. El rondo es distinto: su promedio es cuántos de tus pases simples llegan. En el partido, a la carta se le suman tu nivel y la situación, por eso un total puede pasar de 100. ')}${LIVE?T('The match starts at 21:00, Buenos Aires time, for everybody at once. Be here to give instructions. If you are not, your player plays anyway.','El partido empieza a las 21, hora de Buenos Aires, para todos a la vez. Si estás, le das instrucciones. Si no, tu jugador juega igual.'):T('Prototype: the match does not wait for 21:00. It lasts about 10 minutes, or speed it up.','Prototipo: el partido no espera a las 21. Dura unos 10 minutos, o aceleralo.')}</p></div>
+  ${all&&LIVE&&phys?`<div class="next"><p class="lv-ready">${T('All set. See you at 21:00.','Todo listo. Nos vemos a las 21.')}</p></div>`:all?`<div class="next"><button class="go" id="${phys?'go':'nx'}">${phys?T('Play the match','Jugar el partido'):T('Physical: cover the rest','Físico: cubrí el resto')}</button></div>`:''}`; const nx=$('#nx'); if(nx)nx.onclick=()=>brief('physical');
+  $$('[data-d]').forEach(b=>b.onclick=()=>brief(b.dataset.d)); $('#pk').onclick=()=>{tab='squad';render();top_()};
+  if(!LIVE)$('#go').onclick=()=>{ const o=stored(); if(o&&far(o.S,o.past)>far(S,past)+1e-6&&adopt(o,o.t))return; Sim.kickoff(S,mates()); S.live.startedAt=Date.now(); S.live.log=S.live.log||[]; save(); matchDay(false) };
+}
+
+// a scored drill: its three results are tonight's cards. For one of my three choices the average also trains; the physical
+// only gives cards. An attempt I walked away from is null: luck in the match, nothing for the average.
+const mean=reps=>Math.round(U.avg(reps.map(x=>x||0)));
+function bank(d,reps) { S.cards={...(S.cards||{}),[d]:[...reps]}; if(TRAINS[d])S.train[d]=mean(reps); S.deck={at:Date.now(),c:Sim.cardsOf(S)}; delete S.pend; if(LIVE){ local(); LIVE.act('train',{d,reps},true) } }
+
+// ---------- drills: brief, demo, guided try, then the one that counts ----------
+function brief(d) {
+  const f=Drills[d].info, core=!!TRAINS[d], official=core?S.train[d]==null&&Sim.picked(S).length<Sim.PICKS:!S.cards?.[d], seen=meta.seen?.[d]; busy=true; nav.hidden=true;
+  const back=()=>{busy=false;render();top_()}, [h,a]=Sim.nextMatch(S), opp=CLUB[h===S.club?a:h], my=CLUB[S.club];
+  // the better you are at it, the quicker everything moves
+  const mine=core?S.attrs[TRAINS[d][0]]:Sim.overall(S), level=U.clamp((mine-45)/50,0,1), quick=Math.round((Engine.faster(d,level)-1)*100), own=d==='rondo'||d==='physical';
+  const play=(mode,onDone)=>stopDrill=Engine.play(d,{mode,onRep:s=>{ if(official){S.pend={d,s};local()} },level,foot:S.body.foot,kit:my,rival:opp.c1===my.c1?{c1:'#17212b',c2:'#f6b40e'}:opp,onQuit:()=>mode==='demo'?onDone():mode==='real'&&official&&S.pend?settle():brief(d),onDone});
+  const settle=()=>{ const s=[...S.pend.s]; while(s.length<Drills[d].reps)s.push(null); result(mean(s),s) };
+  const card=(html)=>{ view.innerHTML=`<div class="pad stack briefing">${html}</div>`; top_() };
+  const real=()=>play('real',(avg,reps)=>result(avg,reps)), result=(avg,reps)=>{
+    if(official){ bank(d,reps); save()} const left=Sim.PICKS-Sim.picked(S).length, nx=official&&(left>0||!S.cards?.physical);
+    card(`<h2>${f.name()}</h2><div class="num big">${avg}</div><div class="odds" style="grid-template-columns:repeat(${reps.length},1fr)">${reps.map(r=>`<div><span class="num">${r??'?'}</span></div>`).join('')}</div><p>${official?(d==='rondo'?T(`${Math.max(50,avg)}% of your simple passes will arrive tonight`,`Esta noche llega el ${Math.max(50,avg)}% de tus pases simples`)+(avg<50?T(' (50% is the minimum)',' (50% es el mínimo)'):''):T('Your cards for tonight, in this order, for ','Tus cartas para esta noche, en este orden, para ')+T(...USED[d]))+'. '+(core?T('It also trains ','También entrena ')+trains(d).toLowerCase()+'.':''):T('Practice only.','Solo práctica.')}</p><button class="go" id="n">${!nx?T('Done','Listo'):left>0?T(`Choose the next one (${left} left)`,left===1?'Elegir la última':`Elegir la próxima (faltan ${left})`):T('Next: physical training','Sigue: físico')}</button><button class="plain" id="p">${T('Practise it again','Practicar de nuevo')}</button>`);
+    $('#n').onclick=()=>{busy=false; nx&&left<=0?brief('physical'):back()}; $('#p').onclick=()=>brief(d) };
+  const gate=()=>{ meta.seen={...meta.seen,[d]:1}; save(); // after learning, a clear stop before the one that counts
+    card(`${icon(d,96,'#0e2a3d')}<h1>${official?T('Now the real one','Ahora va en serio'):T('Your turn','Te toca')}</h1><p>${Drills[d].reps} ${T('attempts at full speed.','intentos a velocidad normal.')} ${official?T('This score counts for tonight. If you leave halfway, the missing attempts are luck in the match and 0 for your training.','Este puntaje cuenta para esta noche. Si salís antes, los intentos que falten son azar en el partido y 0 para tu entrenamiento.'):T('Practice, it does not count.','Práctica, no cuenta.')} ${T('A 3-2-1 countdown starts it.','Arranca con una cuenta 3-2-1.')}</p><button class="go" id="s">${T('Start','Empezar')}</button><button class="plain" id="t">${T('One more slow try','Otra prueba lenta')}</button><button class="plain" id="b">${T('Back','Volver')}</button>`);
+    $('#s').onclick=real; $('#t').onclick=()=>play('try',gate); $('#b').onclick=back };
+  const learn=()=>play('demo',()=>play('try',gate));
+  card(`${icon(d,96,'#0e2a3d')}<h1>${f.name()}</h1><ol class="steps">${f.steps().map(s=>`<li>${s}</li>`).join('')}</ol><p class="sub">${T('Decides ','Define ')}${T(...USED[d])}. ${core?T('Trains ','Entrena ')+trains(d).toLowerCase()+'. ':''}${official?T('Your first real go is the one that counts today.','La primera vez en serio es la que cuenta hoy.'):T('Practice, does not count.','Práctica, no cuenta.')}</p>${quick?`<p class="note">${T(`Your level here is ${Math.round(mine)}, so ${own?'it starts faster and the rivals or obstacles come sooner':`everything moves ${quick}% quicker`}. It gets harder as you improve.`,`Tu nivel acá es ${Math.round(mine)}: ${own?'arranca más rápido y todo se te viene antes':`todo se mueve ${quick}% más rápido`}. Se pone más difícil a medida que mejorás.`)}</p>`:''}
+    ${seen?`<button class="go" id="s">${T('Start','Empezar')}</button><button class="plain" id="l">${T('Show me again','Mostrame de nuevo')}</button>`:`<button class="go" id="l">${T('Show me how','Mostrame cómo')}</button><button class="plain" id="s">${T('Skip, start now','Saltar y empezar')}</button>`}<button class="plain" id="b">${T('Back','Volver')}</button>`);
+  $('#s').onclick=seen?real:gate; $('#l').onclick=learn; $('#b').onclick=back;
+}
+
+// ---------- match ----------
+function matchDay(resumed) {
+  busy=true; nav.hidden=true; const L=S.live, me=L.me||L.setup.home.players.concat(L.setup.home.bench,L.setup.away.players,L.setup.away.bench).find(p=>p.human)?.id;
+  const benched=!L.setup.home.players.concat(L.setup.away.players).some(p=>p.id===me);
+  // after a reload the match has gone on without you, at normal speed
+  // and never goes back before what was already shown
+  const startT=resumed?Math.max(L.seen||0,Math.min(Match.LENGTH,Math.max(0,(Date.now()-(L.startedAt||Date.now()))/1000*3))):0;
+  view.innerHTML=''; view.classList.add('full'); top_();
+  closeMatch=MatchView.open({ el:view, setup:L.setup, log:L.log||[], me, benched, startT, speeds:[1,2,4,'skip'],
+    onOrder(e){ L.log.push(e); L.seen=Math.max(L.seen||0,e.t||0); save() },
+    onDone(result){ closeMatch=null; view.classList.remove('full'); const report=Sim.fullTime(S,result); S.live=null; save(); view.innerHTML='';
+      Screens.report(view,{S,report,friends:mates(),onNext(){busy=false;tab='today';render();top_()}}); top_() } });
+}
+
+const mark=()=>{ const t=closeMatch?.peek?.().m?.t; if(S?.live&&t>(S.live.seen||0)+1){ S.live.seen=Math.floor(t*10)/10; local() } };
+setInterval(mark,2000); addEventListener('pagehide',mark); addEventListener('visibilitychange',mark);
+
+function squad() { const f=mates(); Screens.squad(view,{S,rows:Sim.squad(S,f),selection:S.phase==='window'||S.phase==='retired'?null:Sim.selection(S,f),friends:f}) }
+function me() {
+  Screens.player(view,{S,past,fit:Player.fit({body:S.body,attrs:S.attrs,caps:S.caps})});
+  const box=document.createElement('div'); box.className='pad stack'; box.innerHTML=`<button class="go alt" id="cm" type="button">${T('Become a coach','Hacerme técnico')}</button><button class="plain" id="sd" type="button"></button><button class="plain" id="lg" type="button">${T('Español','English')}</button><button class="plain" id="rs" type="button">${T('Drop this career and start again','Dejar esta carrera y empezar otra')}</button>${LIVE?`<button class="plain" id="lo" type="button">${T('Log out','Cerrar sesión')}</button>`:''}`; view.append(box); if(LIVE)$('#lo').onclick=()=>LIVE.leave();
+  const snd=()=>{ const b=$('#sd'); if(b)b.textContent=Engine.Sound.muted?T('Turn sound on','Activar sonido'):T('Turn sound off','Silenciar') }; snd(); $('#sd').onclick=()=>{Engine.Sound.muted=meta.muted=!Engine.Sound.muted;save();snd()};
+  $('#cm').onclick=()=>setMode('coach'); $('#lg').onclick=()=>{setLang();render()};
+  twice($('#rs'),TESTING?T('Tap again. You will draw a new body.','Tocá de nuevo. Vas a sortear otro cuerpo.'):T('Tap again. You keep the same body.','Tocá de nuevo. Te queda el mismo cuerpo.'),()=>endCareer(false));
+}
+function market() {
+  const s=S.summary, c=S.club;
+  view.innerHTML=`<div class="hero short night">${scene(CLUB[s.champ],s.mine?S.name:'',s.mine?S.num:'',true)}<div class="top"><span>${half(S.half)} ${S.year}</span></div></div><div class="fix">${kit(s.champ)}<div><h2>${s.mine?T('Champions!','¡Campeones!'):esc(CLUB[s.champ].name)+T(' are champions',' campeón')}</h2><p>${T('You finished the table in place ','Terminaste la tabla en el puesto ')+s.pos}</p></div></div>
+  <div class="pad stack"><div class="facts">${[[s.apps,T('Matches','Partidos')],[s.goals+' / '+(s.assists??0),T('Goals, assists','Goles, asist.')],[dec(s.avg||0),T('Avg rating','Promedio')],[dec(Sim.value(S))+'M',T('Value, US$','Valor, US$')]].map(([v,n])=>`<div><span class="num">${v}</span>${n}</div>`).join('')}</div>
+  <h2>${S.sold?T('Your club is selling you','Tu club te vende'):T('Transfer window','Mercado de pases')}</h2><p>${S.sold==='idle'?T('You hardly trained or played, so they are letting you go. Pick where you go.','Casi no entrenaste ni jugaste, así que te dejan ir. Elegí adónde vas.'):S.sold?T('Poor ratings all tournament. Pick where you go.','Bajos puntajes todo el torneo. Elegí adónde vas.'):T('These clubs want you for the next tournament. A bigger club means a harder fight for your place.','Estos clubes te quieren para el próximo torneo. En un club más grande cuesta más ser titular.')}</p>
+  ${S.offers.map(o=>`<div class="offer">${kit(o.id)}<div><h3>${esc(CLUB[o.id].name)}</h3><span class="sub">US$ ${dec(o.fee)}M${o.id===S.fav?T(', your club',', tu club'):''}${here(o.id)}<br>${{starter:T("You would start","Serías titular"),rotation:T("You would fight for a place","Pelearías el puesto"),bench:T("Mostly on the bench at first","Al principio, casi siempre al banco")}[o.place]||""}</span></div><button type="button" data-c="${o.id}">${T('Sign','Firmar')}</button></div>`).join('')}
+  ${LIVE?`<p class="sub">${T('Choose before 21:00. If you do not, you ','Elegí antes de las 21. Si no, ')}${S.sold?T('go to the first one.','vas al primero.'):T('stay where you are.','te quedás donde estás.')}</p>`:''}${S.sold?'':`<button class="plain" data-c="${c}">${T('Stay at ','Quedarme en ')+esc(CLUB[c].name)}${here(c)}</button>`}</div>`;
+  $$('[data-c]').forEach(b=>b.onclick=()=>{ if(LIVE)return LIVE.act('club',{club:b.dataset.c}); Sim.transfer(S,b.dataset.c);save();render();top_()});
+}
+function table() { view.innerHTML=tableHTML(S); if(S.phase==='playoff')return; const mine=$('tr.me'); if(mine)view.scrollTop=Math.max(0,mine.offsetTop-view.clientHeight/2) }
+function tableHTML(S) { // of either career
+  if(S.phase==='playoff'){ const t=[]; for(let i=0;i<S.bracket.length;i+=2)t.push([S.bracket[i],S.bracket[i+1]]);
+    return `<div class="pad stack"><h1>${STAGE()[S.stage]}</h1><p class="sub">${T('One match. Level after 90 goes to penalties.','Partido único. Si empatan, penales.')}</p><div class="ties">${t.map(p=>`<div class="tie ${p.includes(S.club)?'me':''}"><span>${S.seed[p[0]]}. ${esc(CLUB[p[0]].name)}</span><em>v</em><span>${esc(CLUB[p[1]].name)} (${S.seed[p[1]]})</span></div>`).join('')}</div></div>` }
+  return `<div class="pad stack"><h1>${half(S.half)} ${S.year}</h1><p class="sub">${T('Top 16 go to the playoffs.','Los 16 primeros van a los playoffs.')}</p><table><thead><tr><th></th><th>${T('Club','Equipo')}</th><th>${T('P','PJ')}</th><th>${T('GD','DG')}</th><th>Pts</th></tr></thead><tbody>${Sim.standings(S).map((r,i)=>`<tr class="${r.id===S.club?'me':''} ${i===16?'cut':''}"><td>${i+1}</td><td><span>${kit(r.id)}${esc(CLUB[r.id].name)}</span></td><td>${r.pj}</td><td>${r.gf-r.gc}</td><td><b>${r.pts}</b></td></tr>`).join('')}</tbody></table></div>`;
+}
+function retired() {
+  const c=S.career,k=Sim.rank(S),R=Sim.RANKS,top=k===R.length-1;
+  view.innerHTML=`<div class="hero night">${scene(CLUB[S.club],S.name,S.num,true)}</div><div class="pad stack"><h1>${top?T('You retire a legend','Te retirás como leyenda'):T('You hang up your boots','Colgás los botines')}</h1><p>${T('Final rank: ','Rango final: ')}<b>${T(R[k][1],R[k][2])}</b></p><div class="facts">${[[c.apps,T('Matches','Partidos')],[c.goals,T('Goals','Goles')],[c.titles.length,T('Titles','Títulos')],[c.legend,T('Points','Puntos')]].map(([v,n])=>`<div><span class="num">${v}</span>${n}</div>`).join('')}</div><button class="go" id="bc">${T('Become a coach','Hacerme técnico')}</button><button class="plain" id="ag">${T('Draw a new body and start over','Sortear otro cuerpo y empezar')}</button></div>`; $('#bc').onclick=()=>setMode('coach');
+  $('#ag').onclick=()=>endCareer(true);
+}
+
+// ---------- friends ----------
+function group() {
+  view.innerHTML=`<div class="pad stack"><div><h1 id="gn"></h1><p class="sub">${T('Clubs come and go. This table stays with you through every transfer and every new career.','Los clubes van y vienen. Esta tabla te sigue en cada pase y en cada carrera nueva.')}</p></div>
+  <div id="gs"></div><div class="seg" role="group">${[['form',T('Form','Momento')],['all',T('All time','Histórico')]].map(([k,n])=>`<button type="button" data-b="${k}">${n}</button>`).join('')}</div><p class="sub" id="gh"></p><div class="ranks" id="gr"></div>
+  <div class="stack" id="gi"><h2>${T('Bring your friends','Sumá a tus amigos')}</h2><p>${T('Open Share on this page and invite each friend by email as an Editor. They need a Claude account. Editors can save their results here, and can also change the game itself, so invite people you trust.','Abrí Compartir en esta página e invitá a cada amigo por mail como Editor. Necesitan una cuenta de Claude. Los editores guardan sus resultados acá y también pueden modificar el juego, así que invitá a gente de confianza.')}</p>
+  <form id="gf" hidden><label>${T('Group name','Nombre del grupo')}<span class="two"><input id="gname" maxlength="24" autocomplete="off"><button class="plain">${T('Save','Guardar')}</button></span></label></form>
+  <button class="lang" id="gl" type="button" hidden>${T('Leave the group','Salir del grupo')}</button></div></div>`;
+  $('#gname').value=Group.name; $$('[data-b]').forEach(b=>b.onclick=()=>{by=b.dataset.b;ranks()});
+  $('#gf').onsubmit=e=>{e.preventDefault();Group.rename($('#gname').value)};
+  twice($('#gl'),T('Tap again to remove your row','Tocá de nuevo para borrar tu fila'),()=>Group.leave());
+  ranks();
+}
+function ranks() { // repaints only the live parts, never the name field
+  if(!$('#gr'))return; const g=Group, ok=g.state==='ready'; $('#gn').textContent=g.name||T('Your group','Tu grupo');
+  $$('[data-b]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===by));
+  $('#gi').hidden=!ok; $('.seg').hidden=!ok&&!g.rows.length; $('#gf').hidden=!g.canEdit; $('#gl').hidden=!g.joined; const box=$('#gs');
+  if(ok&&!g.joined&&g.canWrite!==false){ if(!$('#gj')){ box.innerHTML=`<div class="stack note"><p>${T('Join to appear in the ranking and meet your friends in the league, as teammates, rivals or competition for your place. Everyone with access to this page will see your shirt name, club, skills and results.','Sumate para aparecer en la tabla y cruzarte con tus amigos en la liga, como compañeros, rivales o competencia por el puesto. Todos los que tengan acceso a esta página van a ver tu nombre, club, habilidades y resultados.')}</p><button class="go" id="gj" type="button">${T('Join the group','Sumarme al grupo')}</button></div>`; $('#gj').onclick=()=>{Group.join(S,past);ranks()} } }
+  else { const m=g.state==='loading'?T('Loading the group…','Cargando el grupo…'):g.state==='late'?T('Cannot reach the group yet. Still trying.','Todavía no se puede cargar el grupo. Seguimos intentando.'):g.state==='off'?T('The group only works on the shared page, signed in to Claude.','El grupo solo funciona en la página compartida, con tu cuenta de Claude.'):g.canWrite===false||g.error==='readonly'?T('You can play, but your results are not saved to the group yet. Ask the owner to invite you as an Editor.','Podés jugar, pero tus resultados todavía no se guardan en el grupo. Pedile al dueño que te invite como Editor.'):g.error?T('Your last result did not save. It will retry after your next match.','No se guardó tu último resultado. Se reintenta después del próximo partido.'):''; box.innerHTML=m?`<p class="note">${m}</p>`:'' }
+  const list=ok||g.rows.length?g.ranking(by):[]; $('#gh').textContent=!list.length?'':by==='form'?T('Average rating over the last 15 matches.','Puntaje promedio de los últimos 15 partidos.'):T('Legend points across all careers.','Puntos de leyenda de todas las carreras.');
+  $('#gr').innerHTML=list.map((r,i)=>{ const mine=r.id===g.id, day=mine?0:Sim.meets(S,r.club), same=r.club===S.club, rel=mine?T('You','Vos'):same?(r.role===S.role?T('Fighting you for the same place','Pelea tu mismo puesto'):T('Teammate','Compañero de equipo')):day?T('Rival, you meet on matchday ','Rival, se cruzan en la fecha ')+day:'', vs=!mine&&S.versus?.[r.id], duels=vs?T(`Duels against you: you ${vs.w}, ${esc(r.name)} ${vs.l}`,`Duelos entre ustedes: vos ${vs.w}, ${esc(r.name)} ${vs.l}`):'';
+    return `<div class="rank ${mine?'me':''}"><strong class="num">${i+1}</strong><svg viewBox="0 0 100 100" aria-hidden="true">${Art.shirt(CLUB[r.club],r.name,r.num)}</svg><div><h3>${esc(r.name)}</h3><span>${r.role?T(...ROLES[r.role].name)+', ':''}${esc(CLUB[r.club].name)}${rel?`<br>${rel}`:''}${duels?`<br>${duels}`:''}</span></div><div class="r"><strong class="num">${by==='form'?(r.form.length?dec(r.score):'–'):r.score}</strong><span>${by==='form'?r.fgoals+' '+T('goals','goles'):r.titles+' '+T('titles','títulos')}</span></div></div>` }).join('');
+}
+let crowd=''; // friends arriving or changing club can change who starts tonight
+Group.onChange=()=>{ const now=JSON.stringify(mates().map(f=>[f.id,f.club,f.role,f.attrs,f.sharp,f.trained])), moved=now!==crowd; crowd=now;
+  if(mode==='coach'||busy||!S||S.live)return; if(tab==='group')ranks(); else if(moved&&(tab==='today'&&S.phase!=='window'&&S.phase!=='retired'||tab==='squad')){ const y=view.scrollTop; render(); view.scrollTop=y } };
+Group.onCloud=c=>{ let d=null; try{ d=c&&JSON.parse(c.json) }catch{} // first answer, and every later change from any device
+  if(!(d&&adopt(d,+c.t))&&(!d||far(S,past)>far(d.S,d.past)||farK(K)>farK(coachOf(d))||stamp>+c.t))sync() };
+if(S?.pend){ const {d,s}=S.pend; if(Drills[d]&&S.train[d]==null&&!S.cards?.[d]){ while(s.length<Drills[d].reps)s.push(null); bank(d,s) } delete S.pend; local() } // closed halfway through a scored drill
+Engine.Sound.muted=!!meta.muted;
+// ---------- the shared league: a new state from the server ----------
+function put(r,soft) {
+  if(!r){ S=K=null; mode='player'; busy=false; tab='today'; Group.rows=[]; CoachUI.stop(); return render() }
+  const {W,me:P}=r, W1=Object.fromEntries(['world','year','half','day','phase','stage','fixture','table','bracket','seed','friendly','drift','mates','usual','opens','gone','away'].map(k=>[k,W[k]])), had=K?.C;
+  Group.rows=r.people; Group.id=P.uid; past=P.past||past; S=K=null;
+  if(P.S){ const {window:w,retired:x,...me}=P.S; S={...W1,...me,shared:true,v:2,phase:x?'retired':w?'window':W.phase} }
+  if(P.C){ const {step,...c}=P.C; K={n:1,C:{...W1,...c,shared:true,v:1,phase:step||W.phase,others:r.others||{},real:r.real||[],live:null}}; mode='coach' } else if(had)mode='player';
+  const p=LIVE.kept.pend; if(p&&p.uid===P.uid&&p.night===W.night&&S&&!busy&&!S.cards?.[p.d]&&W.state==='open'){ const s=[...p.s]; while(s.length<Drills[p.d].reps)s.push(null); bank(p.d,s) }
+  if(r.match&&W.state==='live')halt(); if(busy||CoachUI.busy||soft&&(!r.match&&!P.report))return; render();
+}
+function halt() { stopDrill?.stop(); stopDrill=null; $('#stage').hidden=true; busy=false; CoachUI.stop() }
+if(LIVE)window.addEventListener('DOMContentLoaded',()=>LIVE.start());
+window.Game={put,halt,lang(){ setLang(); render() },coachReport:(rep,next)=>CoachUI.report(desk,rep,next),get busy(){return busy},get S(){return S},get K(){return K},get mode(){return mode},setMode,get meta(){return meta},render,save};
+if(!LIVE)render();
+Group.start();
+}

@@ -54,7 +54,9 @@ function build(world,club,t,str,open) {
   });
   // The opening that got a new career signed: whoever was there from the start in that place is no better than S.open.ovr.
   // It lasts until those players move on.
-  const hole=open&&open.club===club?p=>{ if(p.role!==open.role||p.o.since)return 99; const place=open.side==='C'?p.i===ROLES[p.role].slots-1:p.i<2&&p.side===open.side; return place?open.ovr:p.first?99:open.ovr-3.5-p.i*.3 }:()=>99;
+  // In the shared league there are several openings (a list), each from the tournament it was made in.
+  const gap=(open,p)=>{ if(p.role!==open.role||(open.t!=null?t<open.t||p.o.since>open.t:p.o.since))return 99; const place=open.side==='C'?p.i===ROLES[p.role].slots-1:p.i<2&&p.side===open.side; return place?open.ovr:p.first?99:open.ovr-3.5-p.i*.3 };
+  const hole=open?p=>Math.min(...open.map(o=>gap(o,p))):()=>99;
   // the eleven averages exactly the club's strength
   const off=str-U.avg(list.filter(p=>p.first).map(p=>str+p.want));
   return list.map((p,k) => {
@@ -64,7 +66,7 @@ function build(world,club,t,str,open) {
 }
 // 18 players, shared from a cache: treat them as read only.
 function of(S,club) {
-  const str=CLUB[club].str+((S.drift||{})[club]||0), t=U.clamp(tour(S)||0,0,240), open=S.open&&S.open.club===club?S.open:null, key=[S.world,club,t,str,open?open.role+open.side+open.ovr:''].join('|');
+  const str=CLUB[club].str+((S.drift||{})[club]||0), t=U.clamp(tour(S)||0,0,240), all=S.opens?S.opens.filter(o=>o.club===club):S.open&&S.open.club===club?[S.open]:[], open=all.length?all:null, key=[S.world,club,t,str,all.map(o=>o.role+o.side+o.ovr+(o.t??''))].join('|');
   if (!cache.has(key)) { if (cache.size>240) cache.clear(); cache.set(key,build(S.world,club,t,str,open)) }
   return cache.get(key);
 }
