@@ -60,21 +60,24 @@ const inLang=(P,f)=>{ const was=Lang.code; try{ Lang.set(P.lang||'es'); return f
 
 // ---------- joining ----------
 const body=(uid,n)=>Player.draw(rng(hash(uid,'body',n||0)));
-function sign(W,all,P,{name,num,fav,role}) {
-  if(P.kind&&!(P.kind==='player'&&!P.S))fail('already'); if(!own(ROLES,role))fail('bad'); fav=own(CLUB,fav)?fav:'RAC';
-  const S=Sim.newCareer({name:clean(name,12,'Pibe'),num:clean(num,2,'9').replace(/\D/g,'')||'9',fav,draft:body(P.uid,P.draft?.n),role,world:W.world});
+function sign(W,all,P,{name,num,fav,role,age}) {
+  if(P.kind&&!(P.kind==='player'&&!P.S))fail('already'); if(!own(ROLES,role))fail('bad'); if(P.left===W.night)fail('wait'); fav=own(CLUB,fav)?fav:'RAC';
+  const S=Sim.newCareer({name:clean(name,12,'Pibe'),num:clean(num,2,'9').replace(/\D/g,'')||'9',fav,draft:body(P.uid,P.draft?.n),role,age:P.early?17:age,world:W.world});
   // a small club without a person in charge, and with as few people as possible in the same place
   const crowd=c=>all.filter(q=>q!==P&&playing(q)&&q.S.club===c&&q.S.role===role).length, r=rng(hash(W.world,P.uid,W.night,'club'));
   S.club=CLUBS.filter(c=>c.str<=68&&c.id!==fav&&!W.coaches[c.id]).map(c=>({id:c.id,k:crowd(c.id)*10+r()})).sort((a,b)=>a.k-b.k)[0].id;
-  W.opens=[...W.opens.filter(o=>o.t>Squads.tour(W)-6),{club:S.club,role,side:S.side,ovr:Math.round((X.rawOverall(S)-.5)*10)/10,t:Squads.tour(W)}];
-  delete S.open; S.phase='league'; P.kind='player'; P.name=S.name; P.report=null; P.since=W.night; keepS(P,S);
+  W.opens=[...W.opens.filter(o=>o.t>Squads.tour(W)-6&&o.uid!==P.uid),{uid:P.uid,club:S.club,role,side:S.side,ovr:Math.round((X.rawOverall(S)-.5)*10)/10,t:Squads.tour(W)}];
+  delete S.open; delete P.left; S.phase='league'; P.kind='player'; P.name=S.name; P.report=null; P.since=W.night; keepS(P,S);
 }
 function hire(W,all,P,{name,fav}) {
-  let played=null; if(P.kind==='player'&&P.S){ const S=career(W,P), c=S.career; played={age:S.age,year:W.year,num:S.num,club:S.club,apps:c.apps,goals:c.goals,titles:c.titles.length}; retire(P,true) }
+  let played=null; if(P.kind==='player'&&P.S){ const S=career(W,P), c=S.career; played={age:S.age,year:W.year,num:S.num,club:S.club,apps:c.apps,goals:c.goals,titles:c.titles.length}; walkOut(W,P) }
   else if(P.kind==='coach')fail('already');
   P.kind='coach'; P.name=clean(name,14,'DT'); P.report=null; P.since=W.night;
   P.C=drop(Coach.create({name:P.name,fav:own(CLUB,fav)?fav:'RAC',world:W.world,year:W.year,played}),COMMON); P.C.step='jobs'; const C=bossOf(W,P,all); C.offers=Coach.jobs(C); keepC(P,C);
 }
+// Leaving a career halfway keeps the same body, and the next one starts at 17 and not before tomorrow: otherwise quitting would be a way to
+// wipe a bad day or to be 26 and brand new every night. After a real retirement you choose again. Careers from before the ages may change once.
+function walkOut(W,P) { const done=!!P.S.retired; P.early=!done&&!!P.S.from; if(P.early)P.left=W.night; retire(P,done) }
 function retire(P,fresh) { const c=P.S.career; P.past={legend:(P.past?.legend||0)+c.legend,careers:(P.past?.careers||0)+1}; if(fresh)P.draft={n:(P.draft?.n||0)+1,day:P.draft?.day}; P.S=null; P.kind=null; P.report=null }
 function leaveClub(W,P) { for(const c in W.coaches)if(W.coaches[c]===P.uid)delete W.coaches[c] }
 
@@ -224,7 +227,7 @@ async function once(db,uid,action,a,now) {
       S.tries=t; S.cards={...S.cards,physical:[Math.round(avg(t))]}; mine() }
     else { while(reps.length<3)reps.push(null); S.cards={...S.cards,[d]:reps}; S.train={...S.train,[d]:Math.round(avg(reps.map(x=>x||0)))}; mine() } }
   else if(action==='club'){ shut(); if(!playing(P)||!S.window||!(S.offers.some(o=>o.id===a.club)||a.club===S.club&&!S.sold))fail('no'); transfer(P,a.club); mine() }
-  else if(action==='quit'){ shut(); if(P.kind==='player'&&S)retire(P,!!S.retired); else if(P.kind==='coach'){ leaveClub(W,P); world(); P.past={...P.past,careers:(P.past?.careers||0)+1}; P.C=null; P.kind=null; P.report=null } mine() }
+  else if(action==='quit'){ shut(); if(P.kind==='player'&&P.S)walkOut(W,P); else if(P.kind==='coach'){ leaveClub(W,P); world(); P.past={...P.past,careers:(P.past?.careers||0)+1}; P.C=null; P.kind=null; P.report=null } mine() }
   else if(action==='desk'){ shut(); if(P?.kind!=='coach')fail('no'); desk(W,all,P,Array.isArray(a.ops)?a.ops:[]); mine(); world() }
   else if(action==='seen'){ if(P.report){ P.report=null; mine() } }
   else if(action==='order') {

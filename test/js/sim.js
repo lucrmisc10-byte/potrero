@@ -1,7 +1,7 @@
 // The career: league rules, who plays, what a match does to you, transfers. Pure logic, no DOM.
 // Text returned here (why, status text) may contain friends' names: screens must U.esc it.
 //
-//   newCareer({name,num,fav,draft,role}) -> S        migrate(v1save) -> S | null
+//   newCareer({name,num,fav,draft,role,age}) -> S        migrate(v1save) -> S | null
 //   drillsToday(S) -> [3 drill ids]: the ones I chose so far, then what I did last time as a suggestion
 //   selection(S,friends) -> {expected, start, at, unused, gap, need, status, label, why, rival:{id,name,ovr,friend}|null, score:{me,rival}, mine, theirs}
 //       expected: true while drills are left today; those count as you usually train. kickoff uses what you really did.
@@ -13,7 +13,7 @@
 //   projection(S,avg?) -> {train, points:[{age,ovr}], peak:{age,ovr}}
 {
 const clamp=U.clamp, ME='me', ORDER=['GK','CB','FB','MF','WG','ST'];
-const MATCHDAYS=15, START_AGE=17, LAST_AGE=34;
+const MATCHDAYS=15, START_AGE=17, LAST_AGE=34, STARTS=[17,20,23,26]; // an older start knows more and has fewer tournaments left
 const LIFT=4;
 // The cards of the day already carry most of what training does on the night, so skills move only about half as much as
 // a coach's opinion of you (Player.sharp): no training .85, perfect 1.04.
@@ -74,9 +74,9 @@ const cardsOf=S=>{ const c={...(S.cards||{})}; for(const d in S.train)if(!c[d]&&
 // a skipped drill counts as zero; skipping all three is "no training"
 const trainAvg=S=>{ const l=drillsToday(S); return l.every(d=>S.train[d]==null)?null:U.avg(l.map(d=>S.train[d]||0)) };
 
-function newCareer({name,num,fav,draft,role,world}) {
-  world=world??freshSeed(); const p=Player.create(draft,role), r=U.rng(U.hash(world,'start'));
-  const S={v:2,name,num:String(num),fav,club:'',role,side:p.side,body:{...draft.body},age:START_AGE,year:2027,half:0,day:0,phase:'league',attrs:p.attrs,caps:p.caps,train:{},world,drift:{},
+function newCareer({name,num,fav,draft,role,world,age}) {
+  age=STARTS.includes(+age)?+age:START_AGE; world=world??freshSeed(); const p=Player.create(draft,role,age), r=U.rng(U.hash(world,'start'));
+  const S={v:2,name,num:String(num),fav,club:'',role,side:p.side,body:{...draft.body},age,from:age,year:2027,half:0,day:0,phase:'league',attrs:p.attrs,caps:p.caps,train:{},world,drift:{},
     fixture:fixture(U.rng(U.hash(world,2027,'fixture'))),table:emptyTable(),bracket:null,stage:0,seed:null,run:emptyRun(),
     career:{apps:0,goals:0,assists:0,clean:0,saves:0,titles:[],legend:0,log:[]},form:[],moves:[],hist:[],mates:{},live:null,offers:null,sold:false,summary:null};
   // Any of the smaller clubs may sign you. They do it because they have nobody good in your place, so the player there is
@@ -162,7 +162,7 @@ function outlook(S) {
   return {avg:sum>0?sum/3:null,guess:true};
 }
 // The first night of a career. Nobody forgets a debut, so it does not depend on beating anyone.
-const isDebut=S=>!S.career.apps&&!(S.hist||[]).length&&(S.shared||S.phase==='league'&&S.day===0)&&S.age===START_AGE;
+const isDebut=S=>!S.career.apps&&!(S.hist||[]).length&&(S.shared||S.phase==='league'&&S.day===0)&&S.age===(S.from||START_AGE);
 // How many good training days (80) until the place is mine, or null if that is more than 15: a count like 42 only discourages.
 function daysToPlace(S,gapGood) {
   const R=ROLES[S.role], start=rawOverall(S); let attrs=S.attrs;
@@ -378,5 +378,5 @@ function tidy(S) {
 }
 // for the server of the shared league (server.js)
 const shared={team,mySelection,myScore,learnUsual,endTournament,emptyRun,trainAvg,tonight,rawOverall,NIGHT,ME,isDebut,LIFT};
-window.Sim={shared,league:{freshSeed,fixture,emptyTable,str,quick,book,nightRng,dayIndex,shootout,label},tidy,MATCHDAYS,RANKS,LABELS,LEGEND,clamp,newCareer,migrate,nextMatch,meets,transfer,standings,overall,value,rank,str,drillsToday,trainAvg,selection,squad,kickoff,fullTime,projection,picked,PICKS,cardsOf};
+window.Sim={STARTS,seasons:age=>LAST_AGE-age+1,shared,league:{freshSeed,fixture,emptyTable,str,quick,book,nightRng,dayIndex,shootout,label},tidy,MATCHDAYS,RANKS,LABELS,LEGEND,clamp,newCareer,migrate,nextMatch,meets,transfer,standings,overall,value,rank,str,drillsToday,trainAvg,selection,squad,kickoff,fullTime,projection,picked,PICKS,cardsOf};
 }

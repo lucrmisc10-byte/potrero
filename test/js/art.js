@@ -59,12 +59,12 @@ const kit=id=>`<img class="kit" src="${BASE}kit/${id}.webp" alt="" aria-hidden="
 
 // ---------- the photographs ----------
 // where the subject is, so it stays in view on any screen
-const AT={potrero:'50% 22%',title:'50% 40%',champion:'50% 45%',full:'50% 60%','club/BAR':'50% 8%','club/MAD':'50% 40%',physical:'50% 80%',dribble:'50% 90%',intercept:'50% 85%',run:'50% 80%',pass:'50% 80%',tackle:'50% 60%',finish:'50% 80%'}, bg=k=>`background-image:url(${BASE}${k}.webp);background-position:${AT[k]||'50% 50%'}`;
+const AT={potrero:'50% 0%',title:'50% 40%',champion:'50% 45%',full:'50% 60%','club/BAR':'50% 8%','club/MAD':'50% 40%',physical:'50% 80%',dribble:'50% 90%',intercept:'50% 85%',run:'50% 80%',pass:'50% 80%',tackle:'50% 60%',finish:'50% 80%'}, bg=k=>`background-image:url(${BASE}${k}.webp);background-position:${AT[k]||'50% 50%'}`;
 const photo=k=>`<div class="ph" style="${bg(k)}" aria-hidden="true"></div>`, home=id=>photo('club/'+id);
 // a full ground: the club's own people when its photo shows them, if not a packed stand
-const CROWD='ARG BAN BEL BOC EST HUR IND IRV LAN RAC RIV SLO TAL TIG UNI VEL'.split(' '), stand=id=>CROWD.includes(id)?home(id):photo('full');
-// my place in the dressing room: the shirt of my club on its hanger, with my name and number
-const locker=(id,name,num,w=420)=>`<div class="locker"><u></u>${crest(id)}${jersey(id,name,num,w)}</div>`;
+const CROWD='ARG BAN BEL BOC CEN EST GME GOD HUR IND IRV LAN RAC RIV SLO TAL TIG UNI VEL'.split(' '), stand=id=>CROWD.includes(id)?home(id):photo('full').replace('class="ph"','class="ph full"');
+// my place in the dressing room: a photograph of a real locker, and the shirt of my club on its hanger, with my name and number
+const locker=(id,name,num,w=420)=>`<div class="locker"><div class="peg" style="background-image:url(${BASE}locker.webp)">${jersey(id,name,num,w)}</div>${crest(id)}</div>`;
 const card=(id,name,num,foot='')=>`<div class="figu">${locker(id,name,num)}${foot?`<span>${foot}</span>`:''}</div>`;
 // the man himself, for the moments nobody can explain: a free photo as it is, and his own words next to it
 const chiqui=()=>`<figure class="chiqui"><img src="${BASE}chiqui.webp" alt="Chiqui Tapia"><blockquote lang="es"><p>No trates de entenderla.</p><b>Disfrutala.</b></blockquote><figcaption>Chiqui Tapia</figcaption></figure>`;

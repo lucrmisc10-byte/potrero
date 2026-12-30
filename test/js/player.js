@@ -108,15 +108,19 @@ function reasons(role, d) {
   if (!out.length) put(0)(1,'Nothing for it, nothing against it.','Nada a favor, nada en contra.');
   return out.sort((x,y)=>y[0]-x[0]).slice(0,3).map(x=>x[1]());
 }
-function fit(d) {
+function fit(d, age) {
   return Object.fromEntries(Object.keys(ROLES).map(role => { const top=overall(d.caps,role);
     // 66 or less is one star, 78 is three and a half, 86 and up is five
-    return [role,{now:Math.round(overall(d.attrs,role)),top:Math.round(top),stars:clamp(Math.round((1+(top-66)*.2)*2)/2,1,5),why:reasons(role,d)}] }));
+    return [role,{now:Math.round(overall(age>17?create(d,role,age).attrs:d.attrs,role)),top:Math.round(top),stars:clamp(Math.round((1+(top-66)*.2)*2)/2,1,5),why:reasons(role,d)}] }));
 }
-function create(d, role) {
-  const attrs={...d.attrs}, caps={...d.caps};
+// age: an older start has already lived those years: 17 ordinary days a tournament, a little below what a person who trains gets
+function create(d, role, age=17) {
+  let attrs={...d.attrs}; const caps={...d.caps};
   // an outfield player never trains in goal, so do not pretend he can keep
   if (role!=='GK') { caps.keep=round1(caps.keep*.35); attrs.keep=round1(attrs.keep*.3) }
+  const drills=[...ROLES[role].core,ROLES[role].alt[0]], train=Object.fromEntries(drills.map(k=>[k,46]));
+  for (let a=17;a<age;a++) for (let i=0;i<17;i++) attrs=grow({attrs,caps,age:a,role,drills,train,report:{min:60,rating:6.4}}).attrs;
+  if (age>17) for (const k of KEYS) attrs[k]=round1(attrs[k]);
   return {attrs,caps,side:role==='FB'||role==='WG'?d.body.foot:'C'};
 }
 

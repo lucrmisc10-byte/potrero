@@ -379,6 +379,7 @@ function shotValue(m,p,hope){                                  // hope: how play
   for(let i=1;i<11;i++){ const o=tm.opp.list[i],s=((o.x-p.x)*dx+(o.y-p.y)*dy)/d; if(s<.3||s>d)continue; const h=abs((o.x-p.x)*dy-(o.y-p.y)*dx)/d, w=.7+1.6*s/d; if(h<w)c*=hope?.88:s<6?.62:.8 }
   return c*(1-.28*squeeze(m,p));
 }
+const LONG=22, FAIR=.1;
 function shoot(m,p,how,own){                                   // how: undefined | 'head' | 'penalty' | 'free'. own: the header card that won the ball
   const tm=m.teams[p.team],b=m.ball,rng=m.rng,gx=X(tm,W),k=tm.opp.list[0],head=how==='head';
   const ax=X(tm,b.x),ay=Y(tm,b.y),d=len(gx-b.x,34-b.y), s0=head?skill(p,'aerial'):skill(p,'shoot'), press=how==='penalty'||how==='free'?0:squeeze(m,p);
@@ -392,6 +393,7 @@ function shoot(m,p,how,own){                                   // how: undefined
   // the two together are worth the same as the chance, but a good card alone does not turn every half chance into a goal.
   let pg=clamp((how==='penalty'?xg:xg*sqrt(xg)*(head?NOD:SCORE)*(1-.25*min(3,p.stats.goals)))*(.3+1.1*s)*(1.55-.8*kk)*(bc?1.3:1)*(k.order==='line'&&d>17?.85:1),.01,.92), clean=false;
   if(pg<.6){ const w=1.1*pg; clean=rng()<w; pg=clean?.7:.23*pg/(1-w) }
+  if(p.spec.real)pg=max(pg,d>LONG?.06:FAIR); // what a person did by day has to be able to win, so the moment never puts more than about 50 points against him
   const D=judge(m,head?'headshot':'shot',p.team,[own],bc?[kc,bc]:[kc],pg,b.x,b.y); D.dist=Math.round(d); if(clean)D.clean=true; if(how)D.how=how;
   const feed=m.feed&&m.feed.to===p&&m.t-m.feed.t<9?m.feed.from:null; if(feed)rate(feed,.16);
   // the totals have decided; now play it out. A goal goes to the side with more goal showing. Otherwise it is blocked,
@@ -414,7 +416,9 @@ function decide(m,p){
   const nerve=daring(m), here=worth(ax,ay), tired=max(0,p.held-2.2)*.0025;
   let su=0,best=null,bu=(here*.86+.006)*(1-.3*press)-tired-.001, act="keep"; if(ax>70)bu-=.006;
   // shoot
-  const sv=shotValue(m,p,true); if(sv>.012){ const s=skill(p,'shoot'),f=footing(p,X(tm,W),34); su=sv*(.62+.85*s)*(.45+.55*f)*(o==='shoot'?1.75:o==='simple'?.7:1)*1.5+(o==="shoot"?.07:.03)*clamp((sv-.01)*60,0,1)-(o==="shoot"?0:.0022)*max(0,len(W-ax,34-ay)-20)+(p.role==="WG"?.012:p.role==="ST"?.004:.001)+rng.norm(0,.011); if(su>bu){bu=su;act='shoot'} }
+  const sv=shotValue(m,p,true); if(sv>.012){ const s=skill(p,'shoot'),f=footing(p,X(tm,W),34); su=sv*(.62+.85*s)*(.45+.55*f)*(o==='shoot'?1.75:o==='simple'?.7:1)*1.5+(o==="shoot"?.07:.03)*clamp((sv-.01)*60,0,1)-(o==="shoot"?0:.0022)*max(0,len(W-ax,34-ay)-20)+(p.role==="WG"?.012:p.role==="ST"?.004:.001)+rng.norm(0,.011);
+    // a person's best cards are not thrown away from far out: he looks for a better place, unless told to shoot more, and even then not from anywhere
+    if(p.spec.real&&len(W-ax,34-ay)>(o==='shoot'?25:LONG))su=-1; if(su>bu){bu=su;act='shoot'} }
   // pass
   const q=options(m,p); if(q){ const u=q.u+(o==='shoot'&&ax>75?-.007:0)+tired*.6; if(u>bu){bu=u;act='pass';best=q} }
   // run with it: seven directions around the way to goal
