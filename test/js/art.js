@@ -59,10 +59,10 @@ const kit=id=>`<img class="kit" src="${BASE}kit/${id}.webp" alt="" aria-hidden="
 
 // ---------- the photographs ----------
 // where the subject is, so it stays in view on any screen
-const AT={potrero:'50% 0%',title:'50% 40%',champion:'50% 45%',full:'50% 60%','club/BAR':'50% 8%','club/MAD':'50% 40%',physical:'50% 80%',dribble:'50% 90%',intercept:'50% 85%',run:'50% 80%',pass:'50% 80%',tackle:'50% 60%',finish:'50% 80%'}, bg=k=>`background-image:url(${BASE}${k}.webp);background-position:${AT[k]||'50% 50%'}`;
+const AT={potrero:'50% 0%',title:'50% 40%',champion:'50% 45%',full:'50% 60%',physical:'50% 80%',dribble:'50% 90%',intercept:'50% 85%',run:'50% 80%',pass:'50% 80%',tackle:'50% 60%',finish:'50% 80%'}, bg=k=>`background-image:url(${BASE}${k}.webp);background-position:${AT[k]||'50% 50%'}`;
 const photo=k=>`<div class="ph" style="${bg(k)}" aria-hidden="true"></div>`, home=id=>photo('club/'+id);
 // a full ground: the club's own people when its photo shows them, if not a packed stand
-const CROWD='ARG BAN BEL BOC CEN EST GLP GME GOD HUR IND IRV LAN RAC RIV SLO TAL TIG UNI VEL'.split(' '), stand=id=>CROWD.includes(id)?home(id):photo('full').replace('class="ph"','class="ph full"');
+const CROWD='ARG ATU BAN BAR BEL BOC CEN EST GLP GME GOD HUR IND INS IRV LAN MAD RAC RIE RIV SLO TAL TIG UNI VEL'.split(' '), stand=id=>CROWD.includes(id)?home(id):photo('full').replace('class="ph"','class="ph full"');
 // my place in the dressing room: a photograph of a real locker, and the shirt of my club on its hanger, with my name and number
 const locker=(id,name,num,w=420)=>`<div class="locker"><div class="peg" style="background-image:url(${BASE}locker.webp)">${jersey(id,name,num,w)}</div>${crest(id)}</div>`;
 const card=(id,name,num,foot='')=>`<div class="figu">${locker(id,name,num)}${foot?`<span>${foot}</span>`:''}</div>`;
