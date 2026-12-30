@@ -135,7 +135,23 @@ function bench(W,all,club,P,men,r,t,subs,react,doc) {
 
 // ---------- the final whistle ----------
 // exactly what every phone does: an instruction takes effect at the first step that is not before it
-function run(setup,log) { const m=Match.create(setup), q=[...log].sort((a,b)=>a.t-b.t); let i=0; while(!Match.done(m)){ while(i<q.length&&q[i].t<=m.t+1e-6)Match.apply(m,q[i++]); Match.step(m) } return Match.result(m) }
+// The server may only think for a moment at a time, so a match can stop halfway: {half} is all of it as plain data, and
+// giving it back goes on from there, to the same result as in one go.
+function run(setup,log,half,until=1/0) {
+  const h=half&&thaw(half), m=h?h.m:Match.create(setup), q=[...log].sort((a,b)=>a.t-b.t); let i=h?h.i:0;
+  while(!Match.done(m)){ if(m.t>=until)return {half:freeze({m,i})}; while(i<q.length&&q[i].t<=m.t+1e-6)Match.apply(m,q[i++]); Match.step(m) } return {result:Match.result(m)} }
+// everything in a match points at everything else: number the things, and write the pointers as numbers. JSON has no
+// undefined, infinities, minus zero, maps, sets or dice, so those get a letter.
+function freeze(root) {
+  const ids=new Map(), out=[], ref=x=>{ if(ids.has(x))return ids.get(x); const n=out.length; ids.set(x,n); out.push(0);
+    out[n]=typeof x==='function'?['r',x.keep()]:Array.isArray(x)?['a',x.length,...Object.entries(x).flatMap(([k,v])=>[k,val(v)])]:x instanceof Map?['m',...[...x].flat().map(val)]:x instanceof Set?['s',...[...x].map(val)]:Object.fromEntries(Object.entries(x).map(([k,v])=>[k,val(v)])); return n },
+  val=x=>typeof x==='number'?Number.isFinite(x)&&!Object.is(x,-0)?x:[Object.is(x,-0)?'-0':String(x)]:x===undefined?['u']:x===null||typeof x!=='object'&&typeof x!=='function'?x:[ref(x)];
+  ref(root); return out;
+}
+function thaw(list) {
+  const made=list.map(x=>!Array.isArray(x)?{}:x[0]==='r'?rng(x[1]):x[0]==='a'?[]:x[0]==='m'?new Map():new Set()), val=x=>!Array.isArray(x)?x:x[0]==='u'?undefined:typeof x[0]==='string'?Number(x[0]):made[x[0]];
+  list.forEach((x,n)=>{ const o=made[n]; if(!Array.isArray(x)){ for(const k in x)o[k]=val(x[k]) } else if(x[0]==='a'){ o.length=x[1]; for(let i=2;i<x.length;i+=2)o[x[i]]=val(x[i+1]) } else if(x[0]==='s')for(let i=1;i<x.length;i++)o.add(val(x[i])); else if(x[0]==='m')for(let i=1;i<x.length;i+=2)o.set(val(x[i]),val(x[i+1])) }); return made[0];
+}
 const asMe=(x,uid)=>JSON.parse(JSON.stringify(x).split(`"f-${uid}"`).join('"me"'));
 function settle(W,all,docs,now) {
   const r=L.nightRng(W,'night'), scores=docs.map(d=>{ if(d.result)return d.result.score; return L.quick(W,d.h,d.a,r) }), ko=W.phase==='playoff';
@@ -195,7 +211,7 @@ async function once(db,uid,action,a,now) {
     if(W.state==='open'&&now>=W.next){ for(const d of load(await db.list(`m:${W.night-1}:`)))docs.set(d.id,{...d,data:null}),dirty.add(d.id); kickoff(W,all,now).forEach((d,i)=>put(`m:${W.night}:${i}`,d)); everyone(); world() }
     else if(W.state==='live'&&now>=W.ko+LASTS){ const l=await tonight(), i=l.findIndex(d=>d.setup&&!d.result);
       // one match per request: the server gives each request only a moment to think
-      if(i>=0){ l[i].result=run(l[i].setup,await db.orders(`m:${W.night}:${i}`)); put(`m:${W.night}:${i}`,l[i]); extra={again:true} }
+      if(i>=0){ const d=l[i], r=run(d.setup,await db.orders(`m:${W.night}:${i}`),d.half,d.half?1/0:Match.LENGTH/2); if(r.half)d.half=r.half; else { d.result=r.result; delete d.half } put(`m:${W.night}:${i}`,l[i]); extra={again:true} }
       else { settle(W,all,l,now); everyone(); world(); docs.forEach((d,id)=>{ if(id.startsWith('m:'))dirty.add(id) }) } }
   }
   else if(action==='sign'){ sign(W,all,P,a); mine(); world() }
