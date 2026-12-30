@@ -12,7 +12,7 @@
 // Every night: 'open' (people train) until W.next, then 'live' for ten minutes, then the results are booked and it is open again.
 {
 const {clamp,hash,rng,avg}=U, X=Sim.shared, L=Sim.league, K=Coach.shared, DAYS=Sim.MATCHDAYS;
-const RATE=3, WALK=20e3, LASTS=Match.LENGTH/RATE*1000+12e3, DAY=864e5, SLOTS={run:3,physical:3};
+const RATE=3, WALK=20e3, LASTS=Match.LENGTH/RATE*1000+12e3, DAY=864e5;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k), copy=x=>x==null?x:JSON.parse(JSON.stringify(x));
 const fail=code=>{ const e=new Error(code); e.code=code; throw e };
 const clean=(s,n,d)=>String(s??'').replace(/[\u0000-\u001f<>&"'`\\]/g,'').trim().slice(0,n)||d;
@@ -217,8 +217,12 @@ async function once(db,uid,action,a,now) {
   else if(action==='sign'){ sign(W,all,P,a); mine(); world() }
   else if(action==='hire'){ shut(); hire(W,all,P,a); mine() }
   else if(action==='reroll'){ const today=new Date(now-108e5).toISOString().slice(0,10); if(P.S||P.kind==='coach'||P.draft?.day===today)fail('no'); P.draft={n:(P.draft?.n||0)+1,day:today}; mine() }
-  else if(action==='train'){ shut(); if(!playing(P)||S.window)fail('no'); const d=a.d, phys=d==='physical'; if(!phys&&!own(TRAINS,d)||S.cards?.[d]||!phys&&Sim.picked(S).length>=Sim.PICKS)fail('no');
-    const l=Array.isArray(a.reps)?a.reps:[], reps=l.slice(0,5).map(x=>x==null?null:Math.round(clamp(+x||0,0,100))); if(!reps.length)fail('bad'); while(reps.length<3)reps.push(null); S.cards={...S.cards,[d]:reps}; if(!phys)S.train={...S.train,[d]:Math.round(avg(reps.map(x=>x||0)))}; mine() }
+  else if(action==='train'){ shut(); if(!playing(P)||S.window)fail('no'); const d=a.d, phys=d==='physical'; if(!phys&&(!own(TRAINS,d)||S.cards?.[d]||Sim.picked(S).length>=Sim.PICKS))fail('no');
+    const l=Array.isArray(a.reps)?a.reps:[], reps=l.slice(0,5).map(x=>x==null?null:Math.round(clamp(+x||0,0,100))); if(!reps.length)fail('bad');
+    // the physical is one number: the average of one, two or three runs. Each message brings every run of the day, so the earlier ones cannot change
+    if(phys){ const t=reps.slice(0,3).map(x=>x||0), had=!S.cards?.physical?[]:S.tries?.length?S.tries:S.cards.physical.map(x=>x||0); if(t.length<=had.length||had.some((x,i)=>x!==t[i]))fail('no');
+      S.tries=t; S.cards={...S.cards,physical:[Math.round(avg(t))]}; mine() }
+    else { while(reps.length<3)reps.push(null); S.cards={...S.cards,[d]:reps}; S.train={...S.train,[d]:Math.round(avg(reps.map(x=>x||0)))}; mine() } }
   else if(action==='club'){ shut(); if(!playing(P)||!S.window||!(S.offers.some(o=>o.id===a.club)||a.club===S.club&&!S.sold))fail('no'); transfer(P,a.club); mine() }
   else if(action==='quit'){ shut(); if(P.kind==='player'&&S)retire(P,!!S.retired); else if(P.kind==='coach'){ leaveClub(W,P); world(); P.past={...P.past,careers:(P.past?.careers||0)+1}; P.C=null; P.kind=null; P.report=null } mine() }
   else if(action==='desk'){ shut(); if(P?.kind!=='coach')fail('no'); desk(W,all,P,Array.isArray(a.ops)?a.ops:[]); mine(); world() }
