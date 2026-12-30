@@ -118,7 +118,7 @@ function create(d, role, age=17) {
   let attrs={...d.attrs}; const caps={...d.caps};
   // an outfield player never trains in goal, so do not pretend he can keep
   if (role!=='GK') { caps.keep=round1(caps.keep*.35); attrs.keep=round1(attrs.keep*.3) }
-  const drills=[...ROLES[role].core,ROLES[role].alt[0]], train=Object.fromEntries(drills.map(k=>[k,46]));
+  const drills=[...ROLES[role].core,ROLES[role].alt[0]], train=Object.fromEntries(drills.map(k=>[k,{23:50,26:56}[age]||46]));
   for (let a=17;a<age;a++) for (let i=0;i<17;i++) attrs=grow({attrs,caps,age:a,role,drills,train,report:{min:60,rating:6.4}}).attrs;
   if (age>17) for (const k of KEYS) attrs[k]=round1(attrs[k]);
   return {attrs,caps,side:role==='FB'||role==='WG'?d.body.foot:'C'};
