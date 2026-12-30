@@ -42,6 +42,7 @@ let rt=null;
 // Everything in a drill moves quicker the better you are at it. level 0-1. The two that already speed up on their own get less.
 const faster=(id,level=0)=>1+(Drills[id]?.quick??.45)*U.clamp(level,0,1);
 // opt: {mode:'real'|'demo'|'try', level 0-1, foot 'R'|'L', kit, rival, onDone(avg,scores), onQuit()}
+// prev: scores of earlier runs today, only to show them beside this one
 // demo: the bot plays 2 attempts with a ghost finger, no score kept.  try: slow, prompted, repeats until 50+ (at most 4).  real: 3-2-1, then scored.
 function play(id,opt) {
   const mode=opt.mode||'real', cv=document.getElementById('cv'), stage=document.getElementById('stage'), c=cv.getContext('2d'), g=Object.create(Drills[id]);
@@ -89,7 +90,7 @@ function play(id,opt) {
     c.save(); g.draw(rt,c); c.restore();
     bits=bits.filter(b=>(b.l-=real*.9)>0); for(const b of bits){b.x+=b.vx*real;b.y+=b.vy*real;b.vy+=520*real;b.a+=real*8;c.save();c.translate(b.x,b.y);c.rotate(b.a);c.fillStyle=b.c;c.fillRect(-4,-2.5,8,5);c.restore()}
     const top=V.y0+30;
-    if(mode==='real')for(let i=0;i<g.reps;i++){const x=W/2+18+(i-(g.reps-1)/2)*42,s=rt.scores[i];c.fillStyle=s==null?(i===done?'#fff':'rgba(120,140,144,.42)'):s>=85?'#f7c948':s>=50?'#dfe6e6':'#e4573d';c.beginPath();c.roundRect(x-18,top-13,36,26,6);c.fill();if(s!=null||i===done){c.fillStyle='#0b0f10';c.font='800 condensed 0px Archivo,system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(s??'•',x,top+1)}}
+    if(mode==='real')for(let was=opt.prev||[],N=was.length+g.reps,at=was.length+done,i=0;i<N;i++){const x=W/2+18+(i-(N-1)/2)*42,s=i<was.length?was[i]:rt.scores[i-was.length];c.fillStyle=s==null?(i===at?'#fff':'rgba(120,140,144,.42)'):s>=85?'#f7c948':s>=50?'#dfe6e6':'#e4573d';c.beginPath();c.roundRect(x-18,top-13,36,26,6);c.fill();if(s!=null||i===at){c.fillStyle='#0b0f10';c.font='800 condensed 0px Archivo,system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(s??'•',x,top+1)}}
     else { const s=mode==='demo'?T('Watch how it works','Mirá cómo se hace'):T('Your try, slow motion','Probá vos, cámara lenta'); c.font='800 condensed 0px Archivo,system-ui,sans-serif'; const w=c.measureText(s).width+24, x=Math.max(W/2+6,V.x0+(mode==='demo'?84:62)+w/2); c.fillStyle='#f7c948';c.beginPath();c.roundRect(x-w/2,top-15,w,30,8);c.fill();c.fillStyle='#0b0f10';c.textAlign='center';c.textBaseline='middle';c.fillText(s,x,top+1) }
     if(mode!=='real'&&state==='live')banner(g.cue?.(rt)||'',92,25);
     if(state==='ready'){ banner(g.ready?.(rt)||'',mode==='real'&&rt.i?92:150,23); if(!rt.i&&mode==='real')Draw.text(c,String(Math.max(1,Math.ceil(wait))),W/2,H*.5,120) ; else if(mode==='try'&&!rt.i)Draw.text(c,T('Get ready','Preparate'),W/2,H*.5,54) }

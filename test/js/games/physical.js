@@ -1,13 +1,14 @@
 // Physical training: a circuit run from behind with one thumb. Jump the hurdles, slide under the bars, step round the cones and
 // tap through the sprints. It gets quicker with everything you clear; the first hit makes you stumble, the second ends it.
-// The score is how far you got. Its cards cover every play you did not train today, at three quarters.
+// The score is how far you got. One run is enough, two more are allowed, and their average is the card for every play you did not train today, at three quarters.
 { const HY=170, FY=492, FAR=26, LANE=82, LESSON=6, KINDS=['hurdle','bar','cones','sprint']; let FULL=54, GAP=1.12, CLOSE=.96, LEAST=.26;
 const worth=n=>n<=0?4:Math.round(100-94*Math.pow(1-Math.min(n,FULL)/FULL,1.45));
 const near=z=>6/(6+Math.max(-4.5,z)), px=(x,z)=>180+x*LANE*near(z), py=z=>HY+(FY-HY)*near(z);
-Drills.physical={ reps:3, quick:.12, info:{ name:()=>T('Physical training','Entrenamiento físico'), short:()=>T('Run the circuit','Corré el circuito'),
+Drills.physical={ reps:1, quick:.12, info:{ name:()=>T('Physical training','Entrenamiento físico'), short:()=>T('Run the circuit','Corré el circuito'),
   steps:()=>[T('Your player runs alone. Swipe up to jump the hurdles, swipe down to slide under the bars.','Tu jugador corre solo. Deslizá hacia arriba para saltar las vallas y hacia abajo para pasar por debajo de las barras.'),T('Swipe left or right to step round the cones. On the yellow track, tap as fast as you can.','Deslizá a los costados para esquivar los conos. En la pista amarilla, tocá lo más rápido que puedas.'),T('It gets faster and faster. The first hit makes you stumble, the second one ends it.','Va cada vez más rápido. Al primer golpe tropezás, al segundo se termina.')],
   icon:'<path d="M5 34V20h13v14M5 25h13"/><circle cx="29" cy="7" r="3.500"/><path d="m21 17 7-4 5 6-5 5 4 8M28 24l-6 5"/>' },
-ready(rt){ return rt.i?T('Quicker from the start now.','Ahora arranca más rápido.'):T('Swipe to jump, slide and dodge.','Deslizá para saltar, agacharte y esquivar.') },
+leave(){ return this.n||this.hits?worth(this.n):null }, // he left in the middle of a run: what he had cleared
+ready(){ return T('Swipe to jump, slide and dodge.','Deslizá para saltar, agacharte y esquivar.') },
 cue(rt){ if(this.zone(rt.t))return T('Tap, tap, tap!','¡Tocá, tocá, tocá!'); const o=this.nextOne(rt.t); if(!o||o.at-rt.t>1.1)return T('Get ready','Preparate');
   return o.kind==='hurdle'?T('Swipe up to jump','Deslizá hacia arriba'):o.kind==='bar'?T('Swipe down to slide','Deslizá hacia abajo'):o.kind==='sprint'?T('Sprint coming: tap fast','Viene pista: tocá rápido'):o.block.includes(this.lane)?this.free(o)<this.lane?T('Swipe left','Deslizá a la izquierda'):T('Swipe right','Deslizá a la derecha'):T('Good, stay there','Bien, quedate ahí') },
 bot(rt){ const g=this.gest; if(g){ g.n++; rt.drag(180+g.x*g.n*14,430+g.y*g.n*14); if(g.n>4){ rt.release(); this.gest=null } return }
@@ -28,7 +29,8 @@ add(rt){ const last=this.L.at(-1), g=this.gap(), k=rt.mode==='real'?this.bag():[
   this.L.push(o) },
 bag(){ if(!this.pool.length)this.pool=['hurdle','hurdle','hurdle','bar','bar','bar','cones','cones','cones','cones','sprint'].sort(()=>Math.random()-.5); return this.pool.pop() },
 
-start(rt,i){ this.h0=i*1.3+rt.level*4; this.n=0; this.hits=0; this.lane=0; this.x=0; this.plan=0; this.L=[]; this.made=0; this.pool=[]; this.act=null; this.finger=null; this.gest=null; this.safe=0; this.run=0; this.fell=0; this.bt=0; this.wide=0; while(this.L.length<4)this.add(rt) },
+// every scored run starts at the same pace, so a second one is not harder than the first
+start(rt,i){ this.h0=(rt.mode==='real'?2.2:i*1.3)+rt.level*4; this.n=0; this.hits=0; this.lane=0; this.x=0; this.plan=0; this.L=[]; this.made=0; this.pool=[]; this.act=null; this.finger=null; this.gest=null; this.safe=0; this.run=0; this.fell=0; this.bt=0; this.wide=0; while(this.L.length<4)this.add(rt) },
 down(rt,p){ this.finger={x:p.x,y:p.y,used:false}; const z=this.zone(rt.t); if(z){ z.taps++; rt.Sound.tone(300+z.taps*40,.04,'square',.04) } },
 move(rt,p){ const f=this.finger; if(!f||f.used)return; const dx=p.x-f.x,dy=p.y-f.y; if(Math.max(Math.abs(dx),Math.abs(dy))<24)return; f.used=true; this.swipe(rt,Math.abs(dx)>Math.abs(dy)?dx<0?'left':'right':dy<0?'jump':'slide') },
 up(){ this.finger=null },
