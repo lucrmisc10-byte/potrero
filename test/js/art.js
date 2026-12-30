@@ -16,7 +16,7 @@ const MEN=Object.fromEntries(Object.entries({
   strong:{at:[.895,100,90],cx:470,y:348,k:1.06,turn:.02,cm:86,neck:[[486,470],[590,438],[694,462]],sl:[[[40,900],[240,620],[312,680],[322,1000],[220,1500],[40,1500]],[[920,540],[1060,600],[1060,1500],[930,1300],[930,860]]],cuff:[],lean:[.12,-.5]},
   bun:{at:[.941,45,220],cx:372,y:470,k:.98,turn:.09,cm:75,up:4,neck:[[425,715],[520,735],[650,775]],sl:[[[40,1000],[130,840],[180,860],[175,1400],[40,1400]],[[800,880],[880,900],[940,1400],[740,1400],[745,1080]]],cuff:[],lean:[.06,-.14]}
 }).map(([key,m])=>{ const [s,x,y]=m.at, p=l=>l.map(([a,b])=>[(a-x)*s,(b-y)*s]); return [key,{...m,key,neck:p(m.neck),sl:m.sl.map(p),cuff:m.cuff.map(p)}] }));
-const LOOKS={slim:['crop','bun'],athletic:['fade','bun','crop'],stocky:['strong','broad'],powerful:['fade','broad','strong']};
+const LOOKS={slim:['crop','fade'],athletic:['fade','crop'],stocky:['strong','broad'],powerful:['fade','broad','strong']};
 // always the same man for the same body
 const look=b=>{ const l=LOOKS[b?.build]||LOOKS.athletic; return l[b?U.hash([b.h,b.w,b.foot,b.weak].join())%l.length:0] };
 // the design of the shirt seen from behind, flat; the folds of the real cloth come on top
@@ -47,6 +47,8 @@ async function paint(cv) {
   f.setTransform(k,0,0,k,-box[0]*k,-box[1]*k); dye(f,CLUB[cv.dataset.c],cv.dataset.n||'',cv.dataset.u||'',m); f.globalCompositeOperation='destination-in'; put(f,cut);
   const g=cv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.clearRect(0,0,cv.width,cv.height); g.drawImage(flat,0,0);
   g.globalCompositeOperation='multiply'; put(g,man); g.globalCompositeOperation='source-over'; if(only){ g.globalCompositeOperation='destination-in'; put(g,cut); g.globalCompositeOperation='source-over'; }
+  // nobody's face: whoever wears the shirt stays in the shadow
+  if(!only){ const t=document.createElement('canvas'); t.width=cv.width; t.height=cv.height; const q=t.getContext('2d'); put(q,man); q.globalCompositeOperation='destination-out'; put(q,cut); q.setTransform(1,0,0,1,0,0); q.globalCompositeOperation='source-in'; q.fillStyle='#0e2a3d'; q.fillRect(0,0,t.width,t.height); g.setTransform(1,0,0,1,0,0); g.drawImage(t,0,0) }
   cv.dataset.done=1;
 }
 const canvas=(k,id,name,num,w,m='fade')=>`<canvas class="${k==='man'?'pibe':k}" data-k="${k}" data-m="${m}" data-c="${id}" data-n="${esc(name)}" data-u="${esc(num)}" width="${w}" height="${Math.round(w*(k==='man'?H/W:BOX[3]/BOX[2]))}" aria-hidden="true"></canvas>`;
@@ -57,13 +59,14 @@ const kit=id=>`<img class="kit" src="${BASE}kit/${id}.webp" alt="" aria-hidden="
 
 // ---------- the photographs ----------
 // where the subject is, so it stays in view on any screen
-const AT={'club/BAR':'50% 8%','club/MAD':'50% 40%',physical:'50% 80%',dribble:'50% 90%',intercept:'50% 85%',run:'50% 80%',pass:'50% 80%',tackle:'50% 60%',finish:'50% 80%'}, bg=k=>`background-image:url(${BASE}${k}.webp);background-position:${AT[k]||'50% 50%'}`;
+const AT={potrero:'50% 22%',title:'50% 40%',champion:'50% 45%',full:'50% 60%','club/BAR':'50% 8%','club/MAD':'50% 40%',physical:'50% 80%',dribble:'50% 90%',intercept:'50% 85%',run:'50% 80%',pass:'50% 80%',tackle:'50% 60%',finish:'50% 80%'}, bg=k=>`background-image:url(${BASE}${k}.webp);background-position:${AT[k]||'50% 50%'}`;
 const photo=k=>`<div class="ph" style="${bg(k)}" aria-hidden="true"></div>`, home=id=>photo('club/'+id);
 // a full ground: the club's own people when its photo shows them, if not a packed stand
-const CROWD='EST HUR IND IRV RAC RIV SLO UNI'.split(' '), stand=id=>CROWD.includes(id)?home(id):photo('full');
-// my player as a card of the sticker album
-const card=(id,name,num,foot='',body=null)=>`<div class="figu">${man(id,name,num,body)}${foot?`<span>${foot}</span>`:''}</div>`;
+const CROWD='ARG BAN BEL BOC EST HUR IND IRV LAN RAC RIV SLO TAL TIG UNI VEL'.split(' '), stand=id=>CROWD.includes(id)?home(id):photo('full');
+// my place in the dressing room: the shirt of my club on its hanger, with my name and number
+const locker=(id,name,num,w=420)=>`<div class="locker"><u></u>${crest(id)}${jersey(id,name,num,w)}</div>`;
+const card=(id,name,num,foot='')=>`<div class="figu">${locker(id,name,num)}${foot?`<span>${foot}</span>`:''}</div>`;
 // the man himself, for the moments nobody can explain: a free photo as it is, and his own words next to it
 const chiqui=()=>`<figure class="chiqui"><img src="${BASE}chiqui.webp" alt="Chiqui Tapia"><blockquote lang="es"><p>No trates de entenderla.</p><b>Disfrutala.</b></blockquote><figcaption>Chiqui Tapia</figcaption></figure>`;
-window.Art={chiqui,stand,CROWD,man,jersey,kit,crest,photo,home,bg,card,paint,look,MEN};
+window.Art={locker,chiqui,stand,CROWD,man,jersey,kit,crest,photo,home,bg,card,paint,look,MEN};
 }
