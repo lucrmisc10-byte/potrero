@@ -44,7 +44,7 @@ const act=(action,args,soft)=>{ waits++; return line=line.then(async()=>{ const 
 // ---------- screens that come before the game ----------
 function cover() {
   const v=view(); if(!NET.session){ door(); return true }
-  if(!s){ nav().hidden=true; v.innerHTML=`<div class="lv-wait">${Art.head('bowl',{title:'Potrero',sub:note||T('Entering the league…','Entrando a la liga…')})}<div class="pad stack">${note?`<button type="button" class="go" id="rt">${T('Try again','Probar de nuevo')}</button>`:''}</div></div>`; const b=$('#rt'); if(b)b.onclick=()=>{ note=''; Game.render(); enter() }; return true }
+  if(!s){ nav().hidden=true; v.innerHTML=`<div class="pad stack lv-wait"><h1>Potrero</h1><p>${note||T('Entering the league…','Entrando a la liga…')}</p>${note?`<button type="button" class="go" id="rt">${T('Try again','Probar de nuevo')}</button>`:''}</div>`; const b=$('#rt'); if(b)b.onclick=()=>{ note=''; Game.render(); enter() }; return true }
   if(s.match&&done!==s.match.id){ watch(); return true }
   if(s.W.state==='live'&&(done||Game.S||Game.K?.C?.club)&&s.match){ waiting(); return true }
   if(s.me.report){ report(); return true }
@@ -52,10 +52,10 @@ function cover() {
 }
 function door() {
   nav().hidden=true; const nw=form==='new', v=view(), was=$('#em')?.value||'';
-  v.innerHTML=`<div class="lv-door"><button type="button" class="lang" id="lg">${T('Español','English')}</button>${Art.head('bowl',{title:'Potrero',sub:T('One league for everybody. Be a footballer or a coach. Train by day, play live at 21:00, Buenos Aires.','Una sola liga para todos. Sos jugador o técnico. Entrenás de día y a las 21, hora de Buenos Aires, se juega en vivo.')})}<div class="pad stack">
+  v.innerHTML=`<div class="shot tall">${Art.photo('champion')}</div><div class="pad stack lv-door"><button type="button" class="lang" id="lg">${T('Español','English')}</button><h1>Potrero</h1><p>${T('One league for everybody. You are one footballer, or one coach. Train during the day, and at 21:00 Buenos Aires time every match is played live.','Una sola liga para todos. Sos un jugador, o un técnico. Entrenás durante el día y a las 21, hora de Buenos Aires, se juegan todos los partidos en vivo.')}</p>
   <form id="fm" class="stack"><label>${T('Email','Mail')}<input id="em" type="email" autocomplete="email" required value="${esc(was)}"></label><label>${T('Password','Contraseña')}<input id="pw" type="password" autocomplete="${nw?'new-password':'current-password'}" minlength="8" required></label>${nw?`<p class="sub">${T('At least 8 characters. Do not reuse one from another site.','Al menos 8 caracteres. No repitas la de otro sitio.')}</p>`:''}${note?`<p class="note" role="alert">${note}</p>`:''}
   <button class="go" id="in">${nw?T('Sign up','Crear cuenta'):T('Log in','Entrar')}</button></form><button type="button" class="plain" id="sw">${nw?T('I already have an account','Ya tengo cuenta'):T('Create an account','Crear una cuenta')}</button>
-  <p class="sub"><a href="../test/">${T('Or play the test version, alone and without an account','O jugá la versión de prueba, sin cuenta y sin esperar a las 21')}</a></p></div></div>`;
+  <p class="sub"><a href="../test/">${T('Or play the test version, alone and without an account','O jugá la versión de prueba, sin cuenta y sin esperar a las 21')}</a></p></div>`;
   $('#lg').onclick=()=>{ Game.lang() }; $('#sw').onclick=()=>{ form=nw?'old':'new'; note=''; door() };
   $('#fm').onsubmit=async e=>{ e.preventDefault(); const b=$('#in'), em=$('#em').value.trim(), pw=$('#pw').value; if(b.disabled)return; b.disabled=true; b.textContent=T('One moment…','Un momento…'); let r; try{ r=await NET.enter(form,em,pw) }catch{ r={error:'server'} }
     if(r.error){ note=tell(r.error); if(r.error==='exists')form='old'; door(); $('#em').value=em; return } note=''; Game.render(); enter() };
@@ -65,7 +65,7 @@ async function enter() { const r=await call('state'); if(r.error){ note=tell(r.e
 // ---------- nine o'clock ----------
 const simNow=()=>(now()-s.match.ko-DELAY)/1000*Server_RATE, Server_RATE=3;
 function watch() {
-  const M=s.match; if(watching?.id===M.id)return; watching?.view.close(); Art.close(); nav().hidden=true; const v=view(); v.innerHTML=''; v.classList.add('full'); v.scrollTop=0;
+  const M=s.match; if(watching?.id===M.id)return; watching?.view.close(); nav().hidden=true; const v=view(); v.innerHTML=''; v.classList.add('full'); v.scrollTop=0;
   const me=s.me.kind==='player'?'f-'+s.me.uid:null, side=M.t, all=[M.setup.home,M.setup.away].flatMap(t=>[...t.players,...t.bench]), by=new Map(all.map(p=>[p.id,p])), at=simNow(), log=M.log||[]; seenN=Math.max(0,...log.map(q=>q.n||0));
   const h=MatchView.open({el:v,setup:M.setup,log,me,benched:me?!M.start:false,startT:Math.max(0,Math.min(Match.LENGTH,at)),speeds:[1],live:{now:simNow,send:q=>call('order',{q}).then(r=>{ if(r.error)toast(tell(r.error)) })},
     coach:me?null:{side,place:(shape,ids)=>Coach.arrange(ids.map(id=>by.get(id)),shape).map(p=>p.id)},onDone(){ watching=null; done=M.id; v.classList.remove('full'); s.later?take(s.later):Game.render() }});
@@ -73,7 +73,7 @@ function watch() {
 }
 // an instruction came too late to be shown in its place: open the match again with all of them, at the same moment
 function reopen() { const w=watching; watching=null; w.view.close(); watch() }
-function waiting() { nav().hidden=true; view().innerHTML=`<div class="lv-wait">${Art.head('lights',{title:T('Full time','Final'),sub:T('The league is writing down the results of the night. A few seconds.','La liga está anotando los resultados de la noche. Unos segundos.')})}<div class="pad"></div></div>` }
+function waiting() { nav().hidden=true; view().innerHTML=`<div class="pad stack lv-wait"><h1>${T('Full time','Final')}</h1><p>${T('The league is writing down the results of the night. A few seconds.','La liga está anotando los resultados de la noche. Unos segundos.')}</p></div>` }
 function report() {
   nav().hidden=true; const r=s.me.report, v=view(), next=()=>{ s.me.report=null; act('seen') };
   if(r.kind==='player'){ v.classList.remove('full'); v.innerHTML=''; Screens.report(v,{S:Game.S,report:r.rep,friends:Group.friends().filter(f=>f.attrs),onNext:next}) } else Game.coachReport(r.rep,next); v.scrollTop=0;
@@ -92,9 +92,9 @@ setInterval(beat,1000); addEventListener('visibilitychange',()=>{ if(!document.h
 // ---------- the friends' table ----------
 function league(el) {
   const by=league.by||'form', P=Group.rows, dec=x=>{ const t=(+x).toFixed(1); return Lang.code==='es'?t.replace('.',','):t }, me=s.me.uid, S=Game.S, pl=P.filter(r=>r.kind==='player').map(r=>({...r,score:by==='form'?U.avg(r.form):r.legend})).sort((a,b)=>b.score-a.score||b.goals-a.goals), co=P.filter(r=>r.kind==='coach').sort((a,b)=>b.rating-a.rating), club=id=>id?esc(CLUB[id].name):T('No club yet','Todavía sin club');
-  const row=(r,i,big,sub,line)=>`<div class="rank ${r.id===me?'me':''}"><strong class="num">${i+1}</strong><svg viewBox="0 0 100 100" aria-hidden="true">${r.club?Art.shirt(CLUB[r.club],r.name,r.num):''}</svg><div><h3>${esc(r.name)}</h3><span>${line}</span></div><div class="r"><strong class="num">${big}</strong><span>${sub}</span></div></div>`;
+  const row=(r,i,big,sub,line)=>`<div class="rank ${r.id===me?'me':''}"><strong class="num">${i+1}</strong>${r.club?Art.jersey(r.club,r.name,r.num,150):'<i class="nokit"></i>'}<div><h3>${esc(r.name)}</h3><span>${line}</span></div><div class="r"><strong class="num">${big}</strong><span>${sub}</span></div></div>`;
   const rel=r=>{ if(r.id===me||!S||!r.club)return r.id===me?T('You','Vos'):''; if(r.club===S.club)return r.role===S.role?T('Fighting you for the same place','Pelea tu mismo puesto'):T('Teammate','Compañero de equipo'); const d=Sim.meets(S,r.club); return d?T('Rival, you meet on matchday ','Rival, se cruzan en la fecha ')+d:'' };
-  el.innerHTML=`${Art.head('potrero',{cls:'short',title:T('Everybody','Todos'),sub:T(`${P.length} ${P.length===1?'person plays':'people play'} in this league. The rest are computer players.`,`${P.length===1?'1 persona juega':P.length+' personas juegan'} en esta liga. El resto son jugadores de la compu.`)})}<div class="pad stack">
+  el.innerHTML=`<div class="shot">${Art.photo('potrero')}</div><div class="pad stack"><div><h1>${T('Everybody','Todos')}</h1><p class="sub">${T(`${P.length} ${P.length===1?'person plays':'people play'} in this league. The rest are computer players.`,`${P.length===1?'1 persona juega':P.length+' personas juegan'} en esta liga. El resto son jugadores de la compu.`)}</p></div>
   <div class="seg" role="group">${[['form',T('Form','Momento')],['all',T('All time','Histórico')]].map(([k,n])=>`<button type="button" data-b="${k}" aria-pressed="${k===by}">${n}</button>`).join('')}</div>
   <div class="ranks">${pl.map((r,i)=>{ const v=S?.versus?.[r.id], x=rel(r); return row(r,i,by==='form'?(r.form.length?dec(r.score):'–'):r.score,by==='form'?r.fgoals+' '+T('goals','goles'):r.titles+' '+T('titles','títulos'),`${r.role?T(...ROLES[r.role].name)+', ':''}${club(r.club)}${x?`<br>${x}`:''}${v?`<br>${T(`Duels: you ${v.w}, ${esc(r.name)} ${v.l}`,`Duelos: vos ${v.w}, ${esc(r.name)} ${v.l}`)}`:''}`) }).join('')||`<p class="note">${T('No players yet.','Todavía no hay jugadores.')}</p>`}</div>
   ${co.length?`<h2>${T('Coaches','Técnicos')}</h2><div class="ranks">${co.map((r,i)=>row(r,i,r.rating,T('rating','puntaje'),`${club(r.club)}<br>${T(`${r.wins} wins in ${r.games}`,`${r.wins} ganados de ${r.games}`)}`)).join('')}</div>`:''}

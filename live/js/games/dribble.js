@@ -66,8 +66,8 @@ after(rt,dt){ const m=this.me,b=this.b; if(this.won){ b.y+=b.vy*dt*.6; m.x+=(b.x
 sy(y){ return 412+y-this.cam },
 draw(rt,c){ const V=rt.V,D=rt.Draw,t=rt.t,o=this.sy(0),L=rt.state==='live';
   // grass scrolls with the camera
-  c.fillStyle='#24603a';c.fillRect(V.x0,V.y0,V.x1-V.x0,V.y1-V.y0);c.fillStyle='#296b41'; for(let y=V.y0-120+(((o-V.y0)%120)+120)%120;y<V.y1;y+=120)c.fillRect(V.x0,y,V.x1-V.x0,60); rt.Draw.pool(c,V.x0,V.y0,V.x1,V.y1);
-  c.fillStyle='rgba(8,12,13,.28)';c.fillRect(V.x0,V.y0,EDGE[0]-22-V.x0,V.y1-V.y0);c.fillRect(EDGE[1]+22,V.y0,V.x1-EDGE[1]-22,V.y1-V.y0);
+  c.fillStyle='#3f9a4d';c.fillRect(V.x0,V.y0,V.x1-V.x0,V.y1-V.y0);c.fillStyle='#48a657'; for(let y=V.y0-120+(((o-V.y0)%120)+120)%120;y<V.y1;y+=120)c.fillRect(V.x0,y,V.x1-V.x0,60);
+  c.fillStyle='rgba(14,42,61,.28)';c.fillRect(V.x0,V.y0,EDGE[0]-22-V.x0,V.y1-V.y0);c.fillRect(EDGE[1]+22,V.y0,V.x1-EDGE[1]-22,V.y1-V.y0);
   c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=4;c.beginPath();for(const x of [EDGE[0]-22,EDGE[1]+22]){c.moveTo(x,V.y0);c.lineTo(x,V.y1)}c.stroke();
   const e=this.sy(this.end); if(e>V.y0-20){ for(let i=0;i<26;i++)for(let j=0;j<2;j++){c.fillStyle=(i+j)%2?'#fff':'#17212b';c.fillRect(EDGE[0]-20+i*12.8,e-10+j*9,12.8,9)} }
   for(const d of this.defs){ const y=this.sy(d.y); if(y<V.y0-60||y>V.y1+60)continue; const down=d.st==='down'&&!d.out;

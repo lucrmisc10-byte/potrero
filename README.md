@@ -7,4 +7,4 @@ A football career game for the phone, set in the Argentine first division. You a
 
 Plain JavaScript, no build step. Open `test/index.html` through any web server.
 
-Photos in `img/` are from Unsplash, under the Unsplash licence, with other clubs' names and sponsors blurred.
+The photos are of Argentine stadiums, pitches and matches. Authors and licences are in [credits.html](credits.html).

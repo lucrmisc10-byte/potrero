@@ -68,9 +68,11 @@ after(rt,dt){ this.now+=dt; if(this.header>0){ // he heads it at goal
 goal(X,Z){ return {x:this.sx(-X,Z),y:yOf(Z)} },
 
 draw(rt,c){ const V=rt.V,D=rt.Draw,t=this.now,far=yOf(52),W=V.x1-V.x0;
-  D.sky(c,V,far);
+  const g=c.createLinearGradient(0,V.y0,0,far);g.addColorStop(0,'#2d5f8f');g.addColorStop(1,'#7cc3ee');c.fillStyle=g;c.fillRect(V.x0,V.y0,W,far-V.y0);
+  c.fillStyle='#1d4468';c.fillRect(V.x0,48,W,far-48); for(let y=57,k=0;y<far-22;y+=13,k++)for(let x=V.x0+(k%2)*7;x<V.x1;x+=14){ const n=Math.abs((x*7+y*13|0)%5); c.fillStyle=[rt.kit.c1,rt.kit.c2,'#dfeefa','#3a6a93','#f6b40e'][n];c.globalAlpha=.55;c.beginPath();c.arc(x,y+(this.header?Math.sin(performance.now()/70+x)*3.5:0),4.2,0,7);c.fill() } c.globalAlpha=1;
+  c.fillStyle='#e9f3fa';c.fillRect(V.x0,far-17,W,17);
   // grass mown in bands that run away from us, so depth is easy to read
-  c.fillStyle='#296b41';c.fillRect(V.x0,far,W,V.y1-far);c.fillStyle='#24603a'; for(let z=-6;z<52;z+=8){ const a=yOf(Math.max(z,-5.5)),b=yOf(z+4); c.fillRect(V.x0,b,W,a-b) } D.pool(c,V.x0,far,V.x1,V.y1);
+  c.fillStyle='#48a657';c.fillRect(V.x0,far,W,V.y1-far);c.fillStyle='#3f9a4d'; for(let z=-6;z<52;z+=8){ const a=yOf(Math.max(z,-5.5)),b=yOf(z+4); c.fillRect(V.x0,b,W,a-b) }
   const line=(...p)=>{ c.beginPath();p.forEach(([X,Z],i)=>i?c.lineTo(this.sx(X,Z),yOf(Z)):c.moveTo(this.sx(X,Z),yOf(Z)));c.stroke() };
   c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=3.5;c.lineJoin='round'; line([0,-5],[0,52]); line([0,3.5],[16.5,3.5],[16.5,35.5],[0,35.5]); line([0,10.4],[5.5,10.4],[5.5,28.6],[0,28.6]);
   this.net(c);
@@ -88,7 +90,7 @@ draw(rt,c){ const V=rt.V,D=rt.Draw,t=this.now,far=yOf(52),W=V.x1-V.x0;
     c.fillStyle='rgba(246,180,14,.45)';c.lineWidth=4;c.beginPath();c.ellipse(q.x,q.y,20,12,0,0,7);c.fill();c.stroke() }
   if(this.path){ c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=7;c.lineCap=c.lineJoin='round';c.beginPath();this.path.forEach((q,i)=>i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y));c.stroke() }
   if(live){ if(!this.path){ c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=3;c.beginPath();c.arc(this.bx,BY-4,24+Math.sin(t*6)*2,0,7);c.stroke() }
-    const k=Math.max(0,1-t/this.lim);c.fillStyle='rgba(8,12,13,.55)';c.beginPath();c.roundRect(90,568,180,12,6);c.fill();c.fillStyle=k<.3?'#ff8f78':'#fff';c.beginPath();c.roundRect(90,568,180*k,12,6);c.fill();
+    const k=Math.max(0,1-t/this.lim);c.fillStyle='rgba(14,42,61,.55)';c.beginPath();c.roundRect(90,568,180,12,6);c.fill();c.fillStyle=k<.3?'#ff8f78':'#fff';c.beginPath();c.roundRect(90,568,180*k,12,6);c.fill();
     if(this.miss!=null&&t-this.miss<.5)D.text(c,T('Swipe up from the ball','Deslizá desde la pelota'),180,455,22) }
   else if(this.shot&&rt.state==='live'){ const s=this.shot; c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.ellipse(s.x,s.y,16,8,0,0,7);c.stroke() } },   // where it will drop
 
