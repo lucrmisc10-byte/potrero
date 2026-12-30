@@ -2,7 +2,7 @@
 // A defender winds up (the red ring closes), then lunges at where the ball is. Move it late and he flies past;
 // move it early and he reads it. One more defender chases from behind, so standing still is not an answer.
 {
-const FR=2.6, WALK=40, GAP=182, EDGE=[34,326];       // ball friction, pace with the ball at your feet, metres of nothing between defenders (pixels), side lines
+let EDGE=[34,326]; const FR=2.6, WALK=40, GAP=182;       // ball friction, pace with the ball at your feet, metres of nothing between defenders (pixels), side lines
 const SEE=112, HIT=18, LUNGE=.22;                   // where a defender starts to wind up, how near he must get to the ball, seconds the lunge lasts
 
 Drills.dribble={ late:true, reps:3, info:{ name:()=>T('Dribble','Gambeta'), short:()=>T('Wait, then skip past','Aguantá y pasalo'),
@@ -11,7 +11,7 @@ Drills.dribble={ late:true, reps:3, info:{ name:()=>T('Dribble','Gambeta'), shor
     T('Flick to the side when it turns yellow. Too early and the defender reads you.','Deslizá al costado cuando se pone amarillo. Si te apurás, te lee.')],
   icon:'<path d="M9 36c0-9 20-8 20-17S15 13 15 5"/><circle cx="15" cy="5" r="3" fill="#fff"/><path d="m8 18 6 6m0-6-6 6M27 28l6 6m0-6-6 6"/>' },
 
-ready(rt){ return this.bluff?T('The last one bluffs: the ring stops once. Do not bite.','El último amaga: su anillo frena una vez. No te apures.')
+ready(rt){ return this.wing&&!rt.i?T('Tight against the touchline. Dodge with a short flick.','Contra la raya, poco lugar. Esquivá con toque corto.'):this.last1&&!rt.i?T('Only the last defender. Beat them and you are through.','Solo queda el último. Pasalo y te vas solo.'):this.bluff?T('The last one bluffs: the ring stops once. Do not bite.','El último amaga: su anillo frena una vez. No te apures.')
   :rt.i?T('Quicker feet now. Short touches near them, dodge late.','Ahora son más rápidos. Toques cortos y esquivá tarde.')
   :T('Flick up to push the ball. Dodge sideways when a ring turns yellow.','Deslizá hacia arriba para avanzar. Al costado cuando un anillo se pone amarillo.') },
 cue(rt){ const d=this.next(); if(!d)return T('All clear, flick up to the line!','¡Libre! Deslizá hasta la línea');
@@ -19,15 +19,15 @@ cue(rt){ const d=this.next(); if(!d)return T('All clear, flick up to the line!',
   return d.st==='lunge'?'':T('Flick up, a short touch','Deslizá hacia arriba, cortito') },
 bot(rt){ const o=this.g, GEST=.06; if(rt.ghost.d){ const k=Math.min(1,(rt.t-o.t)/GEST); if(k<1)rt.drag(180+o.x*k,470+o.y*k); else rt.release(180+o.x,470+o.y); return }
   if(!this.atFeet||rt.t-this.last<.16)return; const d=this.next(), go=(x,y)=>{ this.g={x,y,t:rt.t}; rt.press(180,470) };
-  if(d?.st==='tell'){ if(!d.fake&&d.lock-rt.t<.085+GEST){ const off=this.b.x-d.x, s=Math.abs(off)>9&&this.b.x>70&&this.b.x<290?Math.sign(off):this.b.x>180?-1:1; go(s*62,-26) } return }
+  if(d?.st==='tell'){ if(!d.fake&&d.lock-rt.t<.085+GEST){ const off=this.b.x-d.x, s=Math.abs(off)>9&&this.b.x>EDGE[0]+36&&this.b.x<EDGE[1]-36&&(!this.wing||this.b.x+Math.sign(off)*95>EDGE[0]&&this.b.x+Math.sign(off)*95<EDGE[1])?Math.sign(off):this.b.x>this.mid?-1:1; go(s*62,-26) } return }
   if(d?.st==='lunge')return;
-  const room=d?this.b.y-d.y-SEE-6:300, len=U.clamp(room/1.5,0,72); if(len<14&&d&&room<10){ return } go(U.clamp((180-this.b.x)*.3,-20,20),-Math.max(22,len)) },
+  const room=d?this.b.y-d.y-SEE-6:300, len=U.clamp(room/1.5,0,72); if(len<14&&d&&room<10){ return } go(U.clamp((this.mid-this.b.x)*.3,-20,20),-Math.max(22,len)) },
 
-start(rt,i){ const r=rt.rand,L=rt.level,n=i?3:2; this.me={x:180,y:0,vx:0,vy:0}; this.b={x:180,y:-16,vx:0,vy:0}; this.atFeet=true; this.touch=null; this.queue=null; this.last=-9; this.cam=0; this.roll=0; this.step=0;
-  this.tell=.5-i*.035-L*.09; this.bluff=i===3; let s=Math.random()<.5?-1:1;
-  this.defs=[...Array(n)].map((_,k)=>{ s=-s; return {x:180+s*r(8,60),y:-(k+1)*GAP-22+r(-8,8),st:'wait',k,q:0,step:0,a:Math.PI/2} });
+start(rt,i){ const r=rt.rand,L=rt.level,wing=rt.sit===1,last=rt.sit===2,n=last?(i?2:1):i?3:2; EDGE=wing?[34,268]:[34,326]; const mid=(EDGE[0]+EDGE[1])/2; this.mid=mid; this.wing=wing; this.last1=last; this.me={x:mid,y:0,vx:0,vy:0}; this.b={x:mid,y:-16,vx:0,vy:0}; this.atFeet=true; this.touch=null; this.queue=null; this.last=-9; this.cam=0; this.roll=0; this.step=0;
+  this.tell=.5-i*.035-L*.09; this.bluff=last?i>=1:i===3; let s=Math.random()<.5?-1:1;
+  this.defs=[...Array(n)].map((_,k)=>{ s=-s; return {x:mid+s*r(8,wing?38:60),y:-(k+1)*GAP-22+r(-8,8),st:'wait',k,q:0,step:0,a:Math.PI/2} });
   if(this.bluff)this.defs[n-1].fakes=1;
-  this.end=-(n*GAP+112); this.tail={x:180+r(-40,40),y:190,v:(this.bluff?69:80)+i*3+L*8}; this.won=this.now=0; this.puff=null },
+  this.end=-(n*GAP+112); this.tail={x:mid+r(-40,40),y:last?160:190,v:(this.bluff?69:80)+i*3+L*8}; this.won=this.now=0; this.puff=null },
 next(){ return this.defs.find(d=>d.st!=='down') },
 
 down(rt,p){ this.touch={p,q:p,at:null} },
@@ -69,7 +69,8 @@ draw(rt,c){ const V=rt.V,D=rt.Draw,t=rt.t,o=this.sy(0),L=rt.state==='live';
   c.fillStyle='#3f9a4d';c.fillRect(V.x0,V.y0,V.x1-V.x0,V.y1-V.y0);c.fillStyle='#48a657'; for(let y=V.y0-120+(((o-V.y0)%120)+120)%120;y<V.y1;y+=120)c.fillRect(V.x0,y,V.x1-V.x0,60);
   c.fillStyle='rgba(14,42,61,.28)';c.fillRect(V.x0,V.y0,EDGE[0]-22-V.x0,V.y1-V.y0);c.fillRect(EDGE[1]+22,V.y0,V.x1-EDGE[1]-22,V.y1-V.y0);
   c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=4;c.beginPath();for(const x of [EDGE[0]-22,EDGE[1]+22]){c.moveTo(x,V.y0);c.lineTo(x,V.y1)}c.stroke();
-  const e=this.sy(this.end); if(e>V.y0-20){ for(let i=0;i<26;i++)for(let j=0;j<2;j++){c.fillStyle=(i+j)%2?'#fff':'#17212b';c.fillRect(EDGE[0]-20+i*12.8,e-10+j*9,12.8,9)} }
+  if(this.wing){ const x=EDGE[1]+32; D.crowd(c,x+14,V.y0,V.x1,V.y1,rt.kit,rt.hype,.1); c.fillStyle='#0e2a3d';c.fillRect(x,V.y0,14,V.y1-V.y0) }   // the touchline, with the stand on top of it
+  const e=this.sy(this.end); if(e>V.y0-20){ for(let i=0;i<26;i++)for(let j=0;j<2;j++){c.fillStyle=(i+j)%2?'#fff':'#17212b';const w=(EDGE[1]-EDGE[0]+40)/26;c.fillRect(EDGE[0]-20+i*w,e-10+j*9,w,9)} }
   for(const d of this.defs){ const y=this.sy(d.y); if(y<V.y0-60||y>V.y1+60)continue; const down=d.st==='down'&&!d.out;
     if(d.st==='tell'){ const T0=d.lock-d.t0,k=Math.max(0,Math.min(1,(d.lock-t)/T0)), show=t>=d.t0; c.fillStyle='rgba(228,87,61,.22)';c.beginPath();c.arc(d.x,y,27,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.arc(d.x,y,27,0,7);c.stroke(); if(show){c.strokeStyle=k<.35?'#ffd75e':'#ff6a4d';c.lineWidth=6;c.beginPath();c.arc(d.x,y,27+(d.fake?.5+k*.5:k)*42,0,7);c.stroke()} }
     if(down)c.globalAlpha=.75; D.man(c,d.x,y,d.st==='down'?(d.la??d.a):d.a,rt.rival.c1,rt.rival.c2,down?1.5:d.step); c.globalAlpha=1;

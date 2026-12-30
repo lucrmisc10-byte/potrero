@@ -85,3 +85,16 @@ main.full{overflow:hidden;display:flex;flex-direction:column}
 .nokit{width:56px;height:60px}
 .shot+.briefing{min-height:0;align-content:start;padding-top:18px}
 .shot:has(+.briefing){height:clamp(110px,15.5vh,150px)}
+/* badges, and the match situation: a full ground, the scoreboard and me in the shirt of my club */
+.crest{aspect-ratio:1;object-fit:contain}.offer .shot .kit{position:absolute;right:12px;bottom:-6px;width:74px;filter:drop-shadow(0 3px 6px rgba(8,34,54,.5))}
+.tie span{display:flex;align-items:center;gap:7px}.tie span:last-child{justify-content:flex-end}.tie .kit{width:24px;flex:none}
+.drill em{display:block;font:600 16px/1.2 Barlow,sans-serif;margin-top:4px}.mini em{display:block;font:500 14px/1.2 Barlow,sans-serif;color:var(--soft);margin-top:2px}
+.hero.sit{height:clamp(250px,42vh,380px);min-height:250px;color:#fff}.hero.sit.short{height:clamp(200px,30vh,270px);min-height:200px}
+.sit::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(9,33,54,.12) 40%,rgba(9,33,54,.86))}
+.sit .shirt{position:absolute;right:-8px;bottom:-8%;width:auto;height:74%;z-index:1;filter:drop-shadow(0 4px 14px rgba(8,34,54,.55))}
+.sit-board{position:absolute;z-index:2;left:14px;top:calc(14px + env(safe-area-inset-top,0px));display:flex;align-items:center;background:var(--deep);border-radius:8px;overflow:hidden;font-size:17px;box-shadow:0 3px 10px rgba(8,34,54,.4)}
+.sit-board span{display:flex;align-items:center;gap:6px;padding:6px 9px}.sit-board .kit{width:26px}.sit-board .num{font-size:24px;padding:4px 2px}.sit-board em{font-style:normal;background:var(--sun);color:var(--deep);align-self:stretch;display:grid;place-items:center;padding:0 10px;font-size:22px}
+.sit-name{position:absolute;z-index:2;left:18px;bottom:14px;width:58%;text-shadow:0 2px 8px rgba(8,34,54,.7)}.sit-name small{display:block;font-size:16px;font-weight:700;color:var(--sun)}.sit-name h1{font-size:clamp(32px,9.5vw,44px);line-height:.98}
+.hero+.briefing{min-height:0;align-content:start;padding-top:16px}.briefing .sit-story{font-size:20px;font-weight:600;line-height:1.3}
+.chiqui{margin:0;position:relative;display:grid;grid-template-columns:42% 1fr;align-items:center;gap:14px;background:var(--deep);color:#fff;border-radius:12px;overflow:hidden;min-height:150px}.chiqui img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;display:block}
+.chiqui blockquote{margin:0;padding:12px 14px 30px 0;font-size:19px;line-height:1.25}.chiqui p{margin:0}.chiqui b{display:block;font-size:32px;line-height:1.1;color:var(--sun);margin-top:4px}.chiqui figcaption{position:absolute;right:14px;bottom:9px;font-size:14px;color:#b9d7ea}.sc-title+.chiqui{border-radius:0}

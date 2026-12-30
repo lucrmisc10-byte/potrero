@@ -44,13 +44,22 @@ function drawBody(r, mean=178, spread=7) {
 const BASE = {pace:75,strength:75,stamina:76,aerial:74,touch:76,dribble:75,pass:75,shoot:75,move:75,tackle:75,keep:73};
 const overall = (a,role) => { let s=0; const w=ROLES[role].w; for(const k in w)s+=a[k]*w[k]; return s };
 const GOOD = 81; // the best role always has at least this ceiling
+const bmiOf = b => b.w/(b.h/100)**2;
+// a gift has to show in the body: nobody light is an ox, nobody short has springs, nobody big is the fastest off the mark
+const suits = { ox:b=>bmiOf(b)>=23.2&&(b.w>=76||bmiOf(b)>=24.6), springs:b=>b.h>=174, hands:b=>b.h>=180, burst:b=>bmiOf(b)<=24&&b.h<=188, feet:b=>b.h<=183&&bmiOf(b)<=24.2, engine:b=>bmiOf(b)<=23.8, boot:b=>b.w>=66, thief:b=>b.h>=170||bmiOf(b)>=23.6 };
+const giftFits = (g,b) => !!gifts[g]&&(!gifts[g].foot||gifts[g].foot===b.foot)&&(!suits[g]||suits[g](b));
+// keeps the gift when it goes with the body, or else gives another one that does, always the same one for the same body
+const giftFor = b => { if(giftFits(b.gift,b))return b.gift; const l=Object.keys(gifts).filter(g=>giftFits(g,b)); return l[U.hash([b.h,b.w,b.foot,b.weak,b.gift].join())%l.length] };
+// and what a body can never reach, whatever luck says: a light one is not strong, a short one does not win in the air
+const most = b => ({strength:64+(b.w-60)*1.2+4*(bmiOf(b)-23), aerial:72+(b.h-170)*1.3, keep:70+(b.h-172)*1.8, pace:97-Math.max(0,bmiOf(b)-24.5)*6, stamina:97-Math.max(0,bmiOf(b)-24.5)*6});
 
 function draw(rng) {
-  const r=rng||U.rng(Math.floor(Math.random()*2**32)), body=drawBody(r), s=shift(body), up=gifts[body.gift].up, caps={}, attrs={};
-  for (const k of KEYS) caps[k]=clamp(BASE[k]+s[k]+r.norm(0,k==='keep'?6.5:8)+(up[k]||0),40,97);
+  const r=rng||U.rng(Math.floor(Math.random()*2**32)), body=drawBody(r), s=shift(body), max=most(body), lid=k=>Math.min(97,Math.max(45,max[k]??97)); body.gift=giftFor(body); const up=gifts[body.gift].up, caps={}, attrs={};
+  for (const k of KEYS) caps[k]=clamp(BASE[k]+s[k]+r.norm(0,k==='keep'?6.5:8)+(up[k]||0),40,lid(k));
   // Nobody is dealt a useless player: if no role is clearly good, lift the closest one through its main skills.
-  const best=Object.keys(ROLES).sort((a,b)=>overall(caps,b)-overall(caps,a))[0], want=GOOD+r()*2;
-  for (let i=0;i<30&&overall(caps,best)<want;i++) for (const k in ROLES[best].w) if (ROLES[best].w[k]>=.1) caps[k]=Math.min(97,caps[k]+1);
+  // When his body does not allow it there, the next one.
+  const order=Object.keys(ROLES).sort((a,b)=>overall(caps,b)-overall(caps,a)), want=GOOD+r()*2;
+  for (const best of order.some(x=>overall(caps,x)>=want)?[]:order) for (let i=0;i<30&&!order.some(x=>overall(caps,x)>=want);i++) for (const k in ROLES[best].w) if (ROLES[best].w[k]>=.1) caps[k]=Math.min(lid(k),caps[k]+1);
   for (const k of KEYS) { caps[k]=round1(caps[k]); attrs[k]=round1(clamp(16+caps[k]*.5+r.norm(0,3)+(up[k]||0)*.1,30,72)) }
   return {body,attrs,caps};
 }
@@ -74,7 +83,6 @@ function reasons(role, d) {
     if (tall>=.8) add(1+tall,`${cm}: high balls should be yours.`,`${cm}: las de arriba deberían ser tuyas.`);
     else if (tall<=-.8&&c.aerial<76) no(1-tall,`${cm}: you will lose many high balls.`,`${cm}: vas a perder muchas de arriba.`);
   }
-  if (c.aerial>=80&&b.h<=173&&has('aerial')>=.1) add(4,'Small, but a rare good header.','Bajo, pero cabeceás como pocos.');
   if (c.aerial<66&&b.h>=185&&has('aerial')>=.1) no(3,'Tall, but heading is not your thing.','Alto, pero el cabezazo no es lo tuyo.');
   if (has('strength')>=.11) {
     if (heavy) add(1.6,'Strong build: hard to push off the ball.','Físico fuerte: cuesta moverte.');
@@ -146,5 +154,5 @@ function grow({attrs,caps,age,role,train={},report,drills}) {
 const sharp=avg=>avg==null?.72:avg<60?.8+.2*Math.max(0,avg)/60:1+.08*(Math.min(100,avg)-60)/40;
 const match=(attrs,mult=1)=>Object.fromEntries(KEYS.map(k=>[k,Math.round(clamp((attrs[k]||1)*mult,1,99)*10)/10]));
 
-window.Player={KEYS,gifts,draw,drawBody,shift,buildOf,overall,fit,create,grow,sharp,match,drillName:d=>T(...(DRILL[d]||[d,d]))};
+window.Player={KEYS,gifts,giftFits,giftFor,most,draw,drawBody,shift,buildOf,overall,fit,create,grow,sharp,match,drillName:d=>T(...(DRILL[d]||[d,d]))};
 }

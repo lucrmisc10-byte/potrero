@@ -100,7 +100,7 @@ function verdict(d,id) { // {won, title, word, mine, foes}
 const chip=(d,w=26)=>window.Drills?.[d]?`<i class="chip" style="background:${window.TINT?.[d]||DEEP}"><svg viewBox="0 0 40 40" width="${w}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${Drills[d].info.icon}</svg></i>`:'';
 // where a total comes from, in words: "physical 62 (75% of 83) + level 14 + situation 29"
 function sum(v,short) { const c=v.card, own=v.pals.find(x=>x.id===v.me.id)||c, mate=own.id!==c.id, s=v.me;
-  const from=mate?T(`teammate’s card ${s.card}`,`carta de tu compañero ${s.card}`):own.phys&&short?T(`Physical ${s.card}`,`Físico ${s.card}`):own.phys?T(`Physical ${s.card} (75% of ${own.raw})`,`Físico ${s.card} (75% de ${own.raw})`):own.n?T(`Training ${s.card}`,`Entrenamiento ${s.card}`):T(`Luck ${s.card}`,`Azar ${s.card}`);
+  const from=mate?T(`teammate’s card ${s.card}`,`carta de tu compañero ${s.card}`):own.phys&&short?T(`Physical ${s.card}`,`Físico ${s.card}`):own.phys?T(`Physical ${s.card} (75% of ${own.raw})`,`Físico ${s.card} (75% de ${own.raw})`):own.n?T(`Your score ${s.card}`,`Tu puntaje ${s.card}`):T(`Luck ${s.card}`,`Azar ${s.card}`);
   return [from,s.help&&T(`help ${s.help}`,`ayuda ${s.help}`),s.level&&T(`level ${s.level}`,`nivel ${s.level}`),s.situation&&T(`situation ${s.situation}`,`situación ${s.situation}`)].filter(Boolean).join(' + ')
     +(!short&&v.foe.situation>=20?`<br>${v.dist?T(`From ${v.dist} m: the situation gave them ${v.foe.situation}`,`Desde ${v.dist} m: la situación les dio ${v.foe.situation}`):T(`The situation gave them ${v.foe.situation}`,`La situación les dio ${v.foe.situation}`)}`:'') }
 const level=r=>r>=7.8?'top':r>=6.8?'good':r>=5.8?'ok':'bad';
@@ -122,7 +122,7 @@ function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,
 
   // ---- page ----
   const nums=speeds.filter(s=>typeof s==='number'&&isFinite(s)&&s>0), canSkip=speeds.some(s=>!nums.includes(s));
-  const team=t=>`<div class="mv-team${have&&t===side?' mine':''}"><i class="mv-kit">${Art.kit(sides[t].club)}</i><b>${esc(club(t))}</b><u style="background:${skin[t].fill};border-color:${skin[t].rim}"></u></div>`;
+  const team=t=>`<div class="mv-team${have&&t===side?' mine':''}"><i class="mv-kit">${Art.crest(sides[t].club)}</i><b>${esc(club(t))}</b><u style="background:${skin[t].fill};border-color:${skin[t].rim}"></u></div>`;
   el.innerHTML=`<div class="mv">
     <header class="mv-top">${team(0)}<div class="mv-mid"><div class="mv-score num"><span data-s="0">0</span><em>-</em><span data-s="1">0</span></div><div class="mv-clock"><span data-clock>0:00</span> <span data-half></span></div></div>${team(1)}</header>
     <div class="mv-field"><div class="mv-view"><canvas></canvas><div class="mv-card" hidden></div><div class="mv-vs" hidden></div></div>
@@ -172,7 +172,7 @@ function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,
   function versus(c) {
     const d=c.d, v=verdict(d,me), of=(s,l)=>l.find(c=>c.id===s.id), A=of(v.me,v.pals), B=of(v.foe,v.foes);
     const from=c=>{ const s=specs.get(c.id), from=c.phys?'physical':c.drill, hand=c.n?s?.cards?.[from]:null, name=window.Drills?.[from]?.info.name()||'';
-      return hand?`${name}${c.phys?' 75%':''}<ol>${hand.map((x,i)=>`<li class="num ${i===c.k?'on':''}">${x??'?'}</li>`).join('')}</ol>`:s?.real?T('Not trained, luck','Sin entrenar, azar'):T('Computer, luck','Compu, azar') };
+      return hand?`${name}${c.phys?' 75%':''}<ol>${hand.map((x,i)=>`<li class="num ${i===c.k?'on':''}">${x??'?'}</li>`).join('')}</ol>`:s?.real?T('Not played today, luck','Sin jugar hoy, azar'):T('Computer, luck','Compu, azar') };
     const row=(k,a,b)=>`<tr><td class="num">${a}</td><th scope="row">${k}</th><td class="num">${b}</td></tr>`, plus=x=>x?'+'+x:'0', helper=v.me.help||v.foe.help;
     return `<div class="mv-vsbox ${tone(v)}"><h3>${v.title} <em>${v.word}</em></h3><table><thead><tr><td>${crew(v.pals,v.me.id)}</td><th></th><td>${crew(v.foes,v.foe.id)}</td></tr></thead><tbody>
       ${row(T('Card','Carta'),v.me.card,v.foe.card)}<tr class="from"><td>${from(A)}</td><th></th><td>${from(B)}</td></tr>${helper?row(T('Help','Ayuda'),plus(v.me.help),plus(v.foe.help)):''}${row(T('Level','Nivel'),plus(v.me.level),plus(v.foe.level))}${row(T('Situation','Situación')+(d.dist?`<small>${d.how==='penalty'?T('penalty','penal'):`${T('from','desde')} ${d.dist} m${d.clean?T(', clean strike',', le pegó limpio'):''}`}</small>`:''),plus(v.me.situation),plus(v.foe.situation))}</tbody><tfoot>${row(T('Total','Total'),v.me.total,v.foe.total)}</tfoot></table></div>`;
@@ -242,7 +242,7 @@ function open({el,setup,log=[],me=null,benched=false,onOrder,onDone,speeds=[1,2,
   // ---- cards over the pitch ----
   function show(kind,html,secs,then) { (kind==='end'?root:view).append(card); card.className='mv-card '+kind; card.innerHTML=`<div>${html}</div>`; card.hidden=false; hold=secs; onHoldEnd=then||null }
   function hide() { card.hidden=true; hold=0; const f=onHoldEnd; onHoldEnd=null; f?.() }
-  const scoreLine=()=>`<div class="mv-big num"><i class="mv-kit">${Art.kit(sides[0].club)}</i>${m.score[0]} - ${m.score[1]}<i class="mv-kit">${Art.kit(sides[1].club)}</i></div>`;
+  const scoreLine=()=>`<div class="mv-big num"><i class="mv-kit">${Art.crest(sides[0].club)}</i>${m.score[0]} - ${m.score[1]}<i class="mv-kit">${Art.crest(sides[1].club)}</i></div>`;
   function goalCard(e) {
     const ours=e.team===side, who=esc(specs.get(e.player)?.name??''), hero=isMe(e.player)&&!e.own, secs=(speed>=4?1.2:2.2)+(hero?.8:0);
     if(ours||!have){ snd('crowd'); snd('noise',2.2,.3,1100); if(!calm)for(let i=0;i<130;i++)paper.push({x:Math.random()*W,y:-Math.random()*H*.6-10,vx:(Math.random()-.5)*50,vy:90+Math.random()*130,a:Math.random()*6,s:3+Math.random()*4,c:['#fff','#fff','#7cc3ee',SUN][i%4]}) } else snd('noise',1,.12,400);

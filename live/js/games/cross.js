@@ -12,7 +12,7 @@ Drills.cross={ late:true, reps:3, info:{ name:()=>T('Cross','Centro'), short:()=
     T('Quick swipe: whipped cross. Slow swipe: it floats and the keeper catches it. Your strong foot bends more to its natural side.','Rápido: centro tenso. Lento: flota y la agarra el arquero. Tu pie hábil curva más hacia su lado natural.')],
   icon:'<path d="M33 34C38 20 30 9 14 11m6-6-7 6 7 6"/><path d="M4 5v15" /><circle cx="33" cy="35" r="3.5" fill="#fff"/><circle cx="19" cy="27" r="4"/>' },
 
-ready(rt){ return rt.i===3?T('Other wing now. Your strong foot curls it in towards the goal.','Ahora la otra banda. Tu pie hábil la cierra hacia el arco.')
+ready(rt){ return rt.sit===1?T('Fast break! The striker is flying, cross it early.','¡Contra! El nueve va volando, tirala rápido.'):this.side!==this.strong&&!this.turn?T('Other wing now. Your strong foot curls it in towards the goal.','Ahora la otra banda. Tu pie hábil la cierra hacia el arco.')
   :this.turn?T('The striker will change direction. Wait for the turn, then cross.','Va a cambiar el pique. Esperá el cambio y tirá el centro.')
   :rt.i?T('Curve it round the defender, ahead of your runner.','Curvala por al lado del defensor, delante de tu compañero.')
   :T('Draw a curve from the ball to where your runner is going.','Dibujá una curva de la pelota a donde va tu compañero.') },
@@ -22,11 +22,11 @@ bot(rt){ if(this.shot)return; const DUR=.2;
   const o=this.o,k=Math.min(1,(rt.t-o.t)/DUR),x=this.bx+(o.x-this.bx)*k+Math.sin(k*Math.PI)*o.bow,y=BY+(o.y-BY)*k; if(k<1)rt.drag(x,y); else rt.release(o.x,o.y) },
 
 start(rt,i){ const r=rt.rand,L=rt.level, natural=rt.foot==='R'?1:-1;
-  this.strong=natural; this.side=i>=3?-natural:natural;                                                        // +1: right wing, goal on the right edge
-  const v=1.95+i*.14+L*.45, z=r(15,24); this.turn=i===4||(i===2&&L>.5)?r(.55,.75):0;
+  this.strong=natural; this.side=rt.sit===2||!rt.sit&&i>=3?-natural:natural;                                                        // +1: right wing, goal on the right edge
+  const v=1.95+i*.14+L*.45+(rt.sit===1?.4:0), z=r(15,24); this.turn=(rt.sit===2?i>=1:!rt.sit&&(i===4||(i===2&&L>.5)))?r(.55,.75):0;
   this.run={X:r(10.2,10.8),Z:z,v,vz:this.turn?0:(z>19.5?-1:1)*r(.1,.5)*(i?1:0)};
   if(this.turn)this.run.vz2=(z>19.5?-1:1)*r(2.6,3.4);                                    // cuts to the other post
-  this.lim=3.1-i*.1-L*.25+(this.turn?.35:0); this.path=this.shot=this.miss=null; this.now=0; this.header=0; this.hold=0;
+  this.lim=3.1-i*.1-L*.25+(this.turn?.35:0)-(rt.sit===1?.4:0); this.path=this.shot=this.miss=null; this.now=0; this.header=0; this.hold=0;
   this.bx=180; this.b={x:this.bx,y:BY,h:0,s:scale(0)}; this.dx=this.lineX(.9); this.kz=ZG; this.kx=.9 },
 
 // --- world to screen ---
@@ -69,8 +69,7 @@ goal(X,Z){ return {x:this.sx(-X,Z),y:yOf(Z)} },
 
 draw(rt,c){ const V=rt.V,D=rt.Draw,t=this.now,far=yOf(52),W=V.x1-V.x0;
   const g=c.createLinearGradient(0,V.y0,0,far);g.addColorStop(0,'#2d5f8f');g.addColorStop(1,'#7cc3ee');c.fillStyle=g;c.fillRect(V.x0,V.y0,W,far-V.y0);
-  c.fillStyle='#1d4468';c.fillRect(V.x0,48,W,far-48); for(let y=57,k=0;y<far-22;y+=13,k++)for(let x=V.x0+(k%2)*7;x<V.x1;x+=14){ const n=Math.abs((x*7+y*13|0)%5); c.fillStyle=[rt.kit.c1,rt.kit.c2,'#dfeefa','#3a6a93','#f6b40e'][n];c.globalAlpha=.55;c.beginPath();c.arc(x,y+(this.header?Math.sin(performance.now()/70+x)*3.5:0),4.2,0,7);c.fill() } c.globalAlpha=1;
-  c.fillStyle='#e9f3fa';c.fillRect(V.x0,far-17,W,17);
+  D.crowd(c,V.x0,V.y0,V.x1,far-17,rt.kit,rt.hype); D.boards(c,V.x0,V.x1,far-17,17,rt);
   // grass mown in bands that run away from us, so depth is easy to read
   c.fillStyle='#48a657';c.fillRect(V.x0,far,W,V.y1-far);c.fillStyle='#3f9a4d'; for(let z=-6;z<52;z+=8){ const a=yOf(Math.max(z,-5.5)),b=yOf(z+4); c.fillRect(V.x0,b,W,a-b) }
   const line=(...p)=>{ c.beginPath();p.forEach(([X,Z],i)=>i?c.lineTo(this.sx(X,Z),yOf(Z)):c.moveTo(this.sx(X,Z),yOf(Z)));c.stroke() };
@@ -81,7 +80,7 @@ draw(rt,c){ const V=rt.V,D=rt.Draw,t=this.now,far=yOf(52),W=V.x1-V.x0;
     {Z:this.kz,f:()=>this.keeper(rt,c)},
     {Z:p.Z,f:()=>this.striker(rt,c,p,live)},
     {Z:ZD,f:()=>{ const s=scale(ZD),up=this.shot&&t-this.shot.t<.7?Math.sin(Math.min(1,(t-this.shot.t)/.6)*Math.PI)*16:0; this.man(c,this.dx,yOf(ZD),s*.0215,rt.rival,up,true) }}];
-  if(rt.i>=2)list.push({Z:p.Z+.9,f:()=>{ const X=p.X+1.5; D.stand(c,this.sx(X,p.Z+.9),yOf(p.Z+.9),scale(p.Z+.9)*.0215,rt.rival.c1,rt.rival.c2) }}); // his marker, half a step behind
+  if(rt.i>=2||rt.sit===2)list.push({Z:p.Z+.9,f:()=>{ const X=p.X+1.5; D.stand(c,this.sx(X,p.Z+.9),yOf(p.Z+.9),scale(p.Z+.9)*.0215,rt.rival.c1,rt.rival.c2) }}); // his marker, half a step behind
   const bz=this.shot?this.shot.Z*Math.min(1,(t-this.shot.t)/this.shot.T)-.2:-1; list.push({Z:rt.state==='after'?-.5:bz,f:()=>this.ball(rt,c)});
   list.sort((a,b)=>b.Z-a.Z).forEach(o=>o.f());
   // helper: the curve to draw. Always in the lessons, only the spot on the first scored attempt

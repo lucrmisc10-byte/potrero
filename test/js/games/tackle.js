@@ -6,7 +6,7 @@ const ease=u=>u*u*(3-2*u), k01=u=>Math.max(0,Math.min(1,u));
 Drills.tackle={ reps:3, hold:true, info:{ name:()=>T('Tackle','Quite'), short:()=>T('Wait, then win it','Aguantá y robala'),
   steps:()=>[T('Put your thumb down and drag sideways. Stay in front of the attacker.','Apoyá el dedo y arrastrá de costado. Quedate frente al delantero.'),T('Wait until the ball leaves their foot. It lights up yellow.','Esperá a que la pelota se le vaya del pie. Se pone amarilla.'),T('Then flick up to poke it away. Flick on a feint and they are gone.','Ahí deslizá rápido para arriba y robala. Si comprás el amague, se te va.')],
   icon:'<circle cx="28" cy="10" r="5" fill="#fff"/><path d="M6 33c8 1 12-3 17-14"/><path d="m16 21 7-3 3 7"/><path d="M4 38h32" stroke-dasharray="4 5"/>' },
-ready(){ return this.i>=1?T('Careful, this one feints. Wait for the ball to leave the foot.','Ojo, este amaga. Esperá a que suelte la pelota.'):T('Thumb down. You are at the bottom, stay in front.','Apoyá el dedo. Sos el de abajo, quedate enfrente.') },
+ready(){ return this.wide&&!this.i?T('A quick winger. Move with them, then poke.','Un wing rápido. Movete con él y punteala.'):this.beats.some(b=>b.kind==='feint')?T('Careful, this one feints. Wait for the ball to leave the foot.','Ojo, este amaga. Esperá a que suelte la pelota.'):T('Thumb down. You are at the bottom, stay in front.','Apoyá el dedo. Sos el de abajo, quedate enfrente.') },
 cue(rt){ if(this.lunge||this.gone)return ''; const a=this.at(rt.t); if(a.loose&&a.age<.4)return T('Flick up now!','¡Deslizá para arriba ya!');
   return Math.abs(a.bx-this.me.x)>34?T('Drag to get in front','Arrastrá y ponete enfrente'):a.kind==='feint'?T('A feint. Hold on','Es un amague. Aguantá'):T('Stay in front and wait','Quedate enfrente y esperá') },
 bot(rt){ if(this.lunge||this.gone)return; if(!rt.ghost.d){ rt.press(this.me.x,505); return }
@@ -15,8 +15,11 @@ bot(rt){ if(this.lunge||this.gone)return; if(!rt.ghost.d){ rt.press(this.me.x,50
   rt.drag(x,this.poke==null?505:505-90*k01((rt.t-this.poke)/.09)) },
 
 start(rt,i){ const r=rt.rand,L=rt.level; this.i=i; this.me={x:180}; this.thumb=null; this.trail=[]; this.lunge=null; this.gone=null; this.won=null; this.poke=null; this.off=0; this.near=0; this.all=0;
-  const plan=[['tight','loose','tight','loose','tight','loose'],['tight','feint','loose','tight','loose'],['loose','feint','tight','loose','feint','loose'],['feint','tight','loose','feint','feint','loose'],['tight','feint','feint','loose','tight','feint','loose']][i];
-  const W=.68-.025*i-.08*L, far=i*4+L*12; let t=.6,x=180+r(-15,15),dir=Math.random()<.5?-1:1; this.beats=[];
+  const wide=rt.sit===1, trick=rt.sit===2; this.wide=wide;
+  const plan=(wide?[['tight','loose','tight','loose','tight','loose'],['tight','tight','loose','tight','loose','loose'],['tight','loose','feint','tight','tight','loose'],['tight','tight','feint','loose','tight','loose'],['feint','tight','tight','loose','feint','tight','loose']]
+    :trick?[['tight','feint','loose','tight','feint','loose'],['feint','tight','loose','feint','loose'],['feint','loose','feint','feint','loose'],['tight','feint','feint','loose','feint','loose'],['feint','feint','loose','feint','tight','feint','loose']]
+    :[['tight','loose','tight','loose','tight','loose'],['tight','feint','loose','tight','loose'],['loose','feint','tight','loose','feint','loose'],['feint','tight','loose','feint','feint','loose'],['tight','feint','feint','loose','tight','feint','loose']])[i];
+  const W=.68-.025*i-.08*L, far=i*4+L*12+(wide?22:trick?-12:0); let t=.6,x=180+r(-15,15),dir=Math.random()<.5?-1:1; this.beats=[];
   for(const kind of plan){ if(x+dir*80>306||x+dir*80<54)dir=-dir; const D=kind==='loose'?W:kind==='feint'?.46-.04*L:.5-.04*L, go=kind==='feint'?0:kind==='loose'?r(34,50)+far*.5:r(72,90)+far*.6, x1=rt.clamp(x+dir*go,54,306);
     this.beats.push({kind,t0:t,D,x0:x,x1,lean:kind==='feint'?-dir:0}); t+=D; x=x1; if(kind!=='feint')dir=Math.random()<.7?-dir:dir }
   this.endAt=t },

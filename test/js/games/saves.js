@@ -6,7 +6,7 @@ const near=u=>{ const s=1/(1+4.5*(1-u)*.24), s0=1/2.08; return .5*u+.5*(s-s0)/(1
 Drills.saves={ reps:3, hold:true, info:{ name:()=>T('Saves','Atajadas'), short:()=>T('Fly to the ball','Volá a la pelota'),
   steps:()=>[T('You are the keeper. Watch the shooter until they hit the ball.','Sos el arquero. Mirá al que patea hasta que le pega.'),T('Swipe towards the ball. A longer swipe is a longer dive.','Deslizá hacia la pelota. Cuanto más largo, más te estirás.'),T('Gloves right on the ball holds it, near it parries. Keep your finger down to correct.','Guantes justo en la pelota: la agarrás. Cerca: la desviás. Dejá el dedo apoyado para corregir.')],
   icon:'<path d="M5 34V7h30v27"/><path d="M13 24v-8a2 2 0 0 1 4 0v-2a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v3a2 2 0 0 1 3 1v5c0 5-3 8-7 8s-8-3-8-8Z" fill="#fff" stroke-width="2"/>' },
-ready(){ return [T('Wait for the shot, then swipe to where it is going.','Esperá el remate y deslizá hacia donde va.'),T('Low or high, short or long: match your swipe.','Abajo o arriba, corto o largo: medí el dedo.'),T('Quicker shot. Read the ball, not the run-up.','Remate más rápido. Mirá la pelota, no la carrera.'),T('This one bends. Wait, then go.','Esta viene con comba. Esperá y salí.'),T('It may hit a defender. Keep your finger down and correct.','Puede pegar en un defensor. Dejá el dedo y corregí.')][this.i] },
+ready(){ return this.pen?T('Penalty! Hold your nerve, then fly.','¡Penal! Aguantá y volá.'):this.wall?T('Free kick over the wall. It comes with a bend.','Tiro libre por arriba de la barrera. Viene con comba.'):[T('Wait for the shot, then swipe to where it is going.','Esperá el remate y deslizá hacia donde va.'),T('Low or high, short or long: match your swipe.','Abajo o arriba, corto o largo: medí el dedo.'),T('Quicker shot. Read the ball, not the run-up.','Remate más rápido. Mirá la pelota, no la carrera.'),T('This one bends. Wait, then go.','Esta viene con comba. Esperá y salí.'),T('It may hit a defender. Keep your finger down and correct.','Puede pegar en un defensor. Dejá el dedo y corregí.')][this.i] },
 cue(rt){ if(rt.t<this.hit)return T('Wait for the shot…','Esperá el remate…'); return this.dive?T('Keep it on the ball','Llevalo a la pelota'):T('Swipe to the yellow ring!','¡Deslizá al anillo amarillo!') },
 bot(rt){ const t=rt.t-this.hit; if(t<.24)return; if(!this.bo){ this.bt=rt.t; if(rt.ghost.d)this.bo={x:rt.ghost.x,y:rt.ghost.y}; else{ this.bo={x:180,y:510}; rt.press(180,510); return } }
   const g=this.def&&t<this.defAt+.1?this.fake:this.goal, k=k01((rt.t-this.bt)/.1); rt.drag(this.bo.x+(g.x-CH.x)/GAIN*k,this.bo.y+(g.y-CH.y)/GAIN*k) },
@@ -14,7 +14,8 @@ bot(rt){ const t=rt.t-this.hit; if(t<.24)return; if(!this.bo){ this.bt=rt.t; if(
 // somewhere in the goal that a full stretch can reach, never straight at you
 spotFor(rt,side){ const r=rt.rand; for(let n=0;n<40;n++){ const x=180+side*r(35,132),y=r(BAR+22,GND-16),d=Math.hypot(x-CH.x,y-CH.y); if(d>72+this.i*6&&d<REACH-8)return {x,y} } return {x:180+side*95,y:300} },
 start(rt,i){ const r=rt.rand,L=rt.level; this.i=i; const side=Math.random()<.5?-1:1; this.hit=r(1.15,1.75); this.goal=this.spotFor(rt,side); this.bulge=i===3||i===4&&L>.5&&Math.random()<.4?-side*r(44,62):0;
-  this.def=i===4&&!this.bulge; this.defAt=.3; this.T=[1,.88,.78,.86,1.06][i]-.1*L; if(this.def){ this.fake=this.goal; for(let n=0;n<60;n++){ this.goal=this.spotFor(rt,Math.random()<.5?-1:1); const d=Math.hypot(this.goal.x-this.fake.x,this.goal.y-this.fake.y); if(d>75&&d<165)break } }   // far enough to matter, near enough to change your mind
+  this.pen=rt.sit===1; this.wall=rt.sit===2; if(this.pen){ this.bulge=0; for(let n=0;n<40&&Math.abs(this.goal.x-180)<78;n++)this.goal=this.spotFor(rt,side) } if(this.wall)this.bulge=-side*r(26,40+i*5);
+  this.def=!rt.sit&&i===4&&!this.bulge; this.defAt=.3; this.T=(this.pen?.96-.05*i:this.wall?1.12-.05*i:[1,.88,.78,.86,1.06][i])-.1*L; if(this.def){ this.fake=this.goal; for(let n=0;n<60;n++){ this.goal=this.spotFor(rt,Math.random()<.5?-1:1); const d=Math.hypot(this.goal.x-this.fake.x,this.goal.y-this.fake.y); if(d>75&&d<165)break } }   // far enough to matter, near enough to change your mind
   this.h={...CH}; this.dive=null; this.o=null; this.p=null; this.last=null; this.up1=false; this.bo=null; this.trail=[]; this.early=false; this.res=null; this.late=0; this.lead=side },
 ballAt(t){ const u=k01(t/this.T),ud=this.defAt/this.T,g=near(u); let x,y;
   if(this.def){ const gd=near(ud),a={x:mix(SX,this.fake.x,gd),y:mix(SY,this.fake.y,gd)}; if(u<=ud){x=mix(SX,this.fake.x,g);y=mix(SY,this.fake.y,g)}else{const k=(g-gd)/(1-gd);x=mix(a.x,this.goal.x,k);y=mix(a.y,this.goal.y,k)} }
@@ -43,13 +44,14 @@ after(rt,dt){ this.late+=dt; if(this.dive&&this.late>.12)this.h.y=Math.min(GND-6
 draw(rt,c){ const V=rt.V,D=rt.Draw,t=rt.t-this.hit;
   // far stand, pitch and box lines
   const sky=c.createLinearGradient(0,V.y0,0,170);sky.addColorStop(0,'#2d5f8f');sky.addColorStop(1,'#7cc3ee');c.fillStyle=sky;c.fillRect(V.x0,V.y0,V.x1-V.x0,212-V.y0);
-  c.fillStyle='#1d4468';c.fillRect(V.x0,128,V.x1-V.x0,84); for(let y=134,k=0;y<204;y+=11,k++)for(let x=V.x0+(k%2)*6;x<V.x1;x+=12){c.fillStyle=[rt.rival.c1,rt.kit.c1,'#dfeefa','#3a6a93',rt.kit.c2][Math.abs((x*7+y*13|0)%5)];c.globalAlpha=.5;c.beginPath();c.arc(x,y,3.4,0,7);c.fill()} c.globalAlpha=1;
-  c.fillStyle='#e9f3fa';c.fillRect(V.x0,204,V.x1-V.x0,12);
+  D.crowd(c,V.x0,V.y0,V.x1,200,rt.kit,rt.hype); D.boards(c,V.x0,V.x1,200,16,rt);
   c.fillStyle='#48a657';c.fillRect(V.x0,216,V.x1-V.x0,V.y1-216);c.fillStyle='#3f9a4d'; for(const [a,b] of [[226,240],[258,282],[312,352],[402,470],[556,680]])c.fillRect(V.x0,a,V.x1-V.x0,b-a);
   c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=3;c.beginPath();c.moveTo(-30,GND);c.lineTo(62,276);c.lineTo(298,276);c.lineTo(390,GND);c.stroke();c.lineWidth=5;c.beginPath();c.moveTo(V.x0,GND);c.lineTo(V.x1,GND);c.stroke();
   // shooter: runs up, then strikes. The hips open a touch towards the real side
   const run=k01(1+t/.75), sx=SX-this.lead*(1-run)*34-this.lead*6, sy=SY-(1-run)*16, sw=t>-.13&&t<.2; c.save();c.translate(sx,sy);c.rotate(this.lead*.07*run*(sw?1.6:1));D.stand(c,0,0,.52,rt.rival.c1,rt.rival.c2);if(sw){c.strokeStyle='#17212b';c.lineWidth=5;c.lineCap='round';c.beginPath();c.moveTo(3,-15);c.lineTo(3+this.lead*(t>0?11:-9),t>0?-7:-10);c.stroke()}c.restore();
-  if(this.i===4){ const b=this.def?this.ballAt(this.defAt):{x:180+this.lead*44,y:300}; D.stand(c,b.x+(this.def?0:14),Math.max(b.y+26,296),.72,rt.kit.c1,rt.kit.c2) }
+  if(this.wall)for(const o of [-30,-6,18])D.stand(c,180+this.lead*20+o,304-(t>0&&t<.5?Math.sin(t*2*Math.PI)*12:0),.6,rt.kit.c1,rt.kit.c2);
+  if(this.pen){ c.fillStyle='#fff';c.beginPath();c.ellipse(SX,SY+8,4,2,0,0,7);c.fill() }
+  if(this.i===4&&!rt.sit){ const b=this.def?this.ballAt(this.defAt):{x:180+this.lead*44,y:300}; D.stand(c,b.x+(this.def?0:14),Math.max(b.y+26,296),.72,rt.kit.c1,rt.kit.c2) }
   const b=t<0?{x:SX,y:SY+2,r:4.6,g:0,u:0}:this.ballAt(t), inHands=this.res==='hold', gone=this.res&&!inHands, far=b.u<.86;
   // a ring where it will cross: always on the first shot, later only at the last moment
   if(t>=0&&!this.res){ const from=this.i===0?0:this.i===1?.2:9; if(b.u>=from&&!(this.def&&t<this.defAt)){const g=this.goal,k=1-b.u;c.fillStyle='rgba(246,180,14,.22)';c.strokeStyle='#ffd75e';c.lineWidth=4;c.beginPath();c.arc(g.x,g.y,18+k*24,0,7);c.fill();c.stroke()} }

@@ -185,16 +185,16 @@ function mySelection(S,friends,avg,guess=false) {
   const who=rival?rival.name:'', his=score.total-gap, n=Math.abs(Math.round(score.total)-Math.round(his)), pts=T(n===1?'1 point':n+' points',n===1?'1 punto':n+' puntos');
   const changed=!!(rival&&S.rival&&S.rival.id!==rival.id), news=changed?T(`You are now up against ${who} for the place. `,`Ahora peleás el puesto con ${who}. `):'';
   const on=unused?T('You stay on the bench tonight.','Hoy te quedás en el banco.'):poor?T('You get the last 15 minutes.','Te dan los últimos 15 minutos.'):T(`You come on around minute ${at}.`,`Entrás cerca del minuto ${at}.`);
-  const away=need!=null?'':days?T(`About ${days} good training ${days===1?'day':'days'} and the place is yours.`,`Con unos ${days} ${days===1?'buen día':'buenos días'} de entrenamiento el puesto es tuyo.`)
+  const away=need!=null?'':days?T(`About ${days} good ${days===1?'day':'days'} and the place is yours.`,`Con unos ${days} ${days===1?'buen día':'buenos días'} el puesto es tuyo.`)
     :T('Win minutes from the bench, or look for a club where you start in the next window.','Ganate minutos desde el banco o, en el próximo mercado, buscá un club donde seas titular.');
-  const why=debut?(guess?T('Your debut. Finish all three drills and the coach starts you tonight.','Tu debut. Completá los tres ejercicios y el técnico te pone de titular.')
-      :start?T('Your debut. The coach gives you a place in the eleven tonight.','Tu debut. El técnico te da un lugar entre los once.'):T(`Your debut. You did not finish training, so you come on around minute ${at}.`,`Tu debut. No terminaste de entrenar, así que entrás cerca del minuto ${at}.`))
-    :news+(guess?(need==null?days?T(`${who} is ahead of you for now. ${away} Train today and you still get minutes in the second half.`,`${who} está por delante, por ahora. ${away} Entrená hoy y sumás minutos en el segundo tiempo.`):T(`${who} is well ahead of you. ${away}`,`${who} te saca bastante ventaja. ${away}`)
-        :need===0?T('If you do your training, you start.','Si hacés tu entrenamiento, sos titular.')
-        :T(`If you average ${need} or more in training, you start ahead of ${who}.`,`Si promediás ${need} o más en el entrenamiento, sos titular antes que ${who}.`))
+  const why=debut?(guess?T('Your debut. Play all three situations and the coach starts you tonight.','Tu debut. Jugá las tres situaciones y el técnico te pone de titular.')
+      :start?T('Your debut. The coach gives you a place in the eleven tonight.','Tu debut. El técnico te da un lugar entre los once.'):T(`Your debut. You did not play all your situations, so you come on around minute ${at}.`,`Tu debut. No jugaste todas tus situaciones, así que entrás cerca del minuto ${at}.`))
+    :news+(guess?(need==null?days?T(`${who} is ahead of you for now. ${away} Play your situations and you still get minutes in the second half.`,`${who} está por delante, por ahora. ${away} Jugá tus situaciones y sumás minutos en el segundo tiempo.`):T(`${who} is well ahead of you. ${away}`,`${who} te saca bastante ventaja. ${away}`)
+        :need===0?T('Play your situations and you start.','Jugá tus situaciones y sos titular.')
+        :T(`If you average ${need} or more in your situations, you start ahead of ${who}.`,`Si promediás ${need} o más en tus situaciones, sos titular antes que ${who}.`))
       :status==='star'?T('The team is built around you.','El equipo se arma alrededor tuyo.')
       :start?(n>=2?T(`${who} is ${pts} behind you.`,`${who} está ${pts} abajo.`):T(`Only just: ${who} is right behind you.`,`Por poco: ${who} te pisa los talones.`))
-      :avg==null?T(`No training today, so ${who} starts. ${on}`,`Hoy no entrenaste, así que arranca ${who}. ${on}`)
+      :avg==null?T(`You played no situations today, so ${who} starts. ${on}`,`Hoy no jugaste tus situaciones, así que arranca ${who}. ${on}`)
       :score.bad?T(`Three poor matches in a row, so ${who} takes your place for now. ${on}`,`Tres partidos flojos seguidos: ${who} te saca el puesto por ahora. ${on}`)
       :(n?T(`${who} is ${pts} ahead of you.`,`${who} te lleva ${pts}.`):T(`${who} is ahead of you by a hair.`,`${who} te gana por un pelo.`))+` ${need!=null?T(`An average of ${need} today would have done it.`,`Hoy alcanzaba con un promedio de ${need}.`):away} ${on}`);
   // before training is finished nothing is decided, so the headline only says how things look
@@ -373,6 +373,7 @@ function tidy(S) {
   const old=c=>c&&c.rondo&&!c.physical&&S.train?.rondo==null, turn=c=>{ if(old(c)){ c.physical=c.rondo; delete c.rondo } };
   const me=S.live?.setup&&[S.live.setup.home,S.live.setup.away].flatMap(t=>[...(t.players||[]),...(t.list||[]),...(t.bench||[])]).find(p=>p.id===ME);
   if(S.pend?.d==='rondo'&&picked(S).length>=PICKS)S.pend.d='physical';
+  if(S.body&&!Player.giftFits(S.body.gift,S.body))S.body.gift=Player.giftFor(S.body); // gifts from before they had to go with the body
   turn(S.cards); if(S.deck)turn(S.deck.c); if(me)turn(me.cards); return S;
 }
 // for the server of the shared league (server.js)

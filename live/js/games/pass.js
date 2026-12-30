@@ -14,7 +14,7 @@ Drills.pass={ late:true, reps:3, info:{ name:()=>T('Through ball','Pase filtrado
     T('A faster swipe is a firmer pass. Too soft and it falls behind, too hard and it runs away.','Más rápido sale más fuerte. Muy suave y se le queda atrás, muy fuerte y no la controla.')],
   icon:'<circle cx="8" cy="33" r="3.5" fill="#fff"/><path d="M11 29 28 10m0 8v-8h-8"/><circle cx="10" cy="17" r="4"/><circle cx="29" cy="27" r="4"/>' },
 
-ready(rt){ return this.decoy?T('Two runners. Pass to the one with a raised arm.','Pican dos. Dásela al que levanta el brazo.')
+ready(rt){ return rt.sit===1&&!rt.i?T('From the touchline. Find the gap, inside.','Desde la raya. Buscá el hueco hacia adentro.'):rt.sit===2&&!rt.i?T('Counter! Two defenders, one runner, little time.','¡Contra! Dos defensores, uno que pica, poco tiempo.'):this.decoy?T('Two runners. Pass to the one with a raised arm.','Pican dos. Dásela al que levanta el brazo.')
   :rt.i===2?T('The gap is closing. Do not wait too long.','El hueco se cierra. No esperes de más.')
   :rt.i===1?T('No marker now. Judge how far ahead to play it.','Ahora sin marca. Calculá cuánto adelantarla.')
   :T('Swipe from the ball to the yellow spot ahead of your runner.','Deslizá desde la pelota al punto amarillo delante de tu compañero.') },
@@ -26,11 +26,12 @@ bot(rt){ if(this.shot)return; const o=this.plan0;
 
 start(rt,i){ const r=rt.rand,L=rt.level;
   this.decoy=null; this.path=this.shot=this.miss=null; this.now=0; this.b={...B}; this.carry=0; this.cut=-1;
+  const counter=rt.sit===2; B.x=rt.sit===1?(Math.random()<.5?72:288):180; this.b={...B};
   for(let n=0;n<400;n++){ // deal again until a lane stays open long enough to see it and use it
-    const s=Math.random()<.5?1:-1, v=78+i*8+L*15;
+    const s=rt.sit===1?(B.x<180?-1:1):Math.random()<.5?1:-1, v=78+i*8+L*15+(counter?20:0);   // from the touchline he comes to meet you
     this.run={x:180-s*150,y:r(228,240),vx:s*v,vy:-r(9,15)}; this.lim=Math.min(3.9,292/v);
-    const m=i?4:3, gap=i?96:122; this.defs=[...Array(m)].map((_,j)=>180+(j-(m-1)/2)*gap+r(-9,9));
-    this.amp=20+i*4+L*8; this.w=1.25+i*.12+L*.35; this.ph=r(0,6.3); this.squeeze=n<200&&(i===2||i===4)?.3:0; this.mid=r(120,240);
+    const m=counter?(i?3:2):i?4:3, gap=counter?(i?118:150):i?96:122; this.defs=[...Array(m)].map((_,j)=>180+(j-(m-1)/2)*gap+r(-9,9));
+    this.amp=(counter?34:20)+i*4+L*8; this.w=1.25+i*.12+L*.35; this.ph=r(0,6.3); this.squeeze=n<200&&(i===2||i===4)?.3:0; this.mid=r(120,240);
     this.call=i>=3?.5:0; this.decoy=i>=3?{x:180+s*140,y:r(192,204),vx:-s*(v-8),vy:0}:null; this.from=i>=3?.8:.55;
     let best=0,row=0; for(let t=this.from;t<this.lim-.15;t+=.05){ row=this.open(t,30)?row+.05:0; best=Math.max(best,row) } if(best>=(i?.5:.7))break; } },
 
@@ -82,7 +83,7 @@ draw(rt,c){ const V=rt.V,D=rt.Draw,t=this.now,s=this.shot; D.grass(c,V.x0,V.y0,V
   if(live&&!this.path){ c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=3;c.beginPath();c.arc(B.x,B.y,20+Math.sin(t*6)*2,0,7);c.stroke() }
   if(this.path){ c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=7;c.lineCap=c.lineJoin='round';c.beginPath();this.path.forEach((q,i)=>i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y));c.stroke() }
   D.ball(c,this.b.x,this.b.y,10,s?rolled(s.v,t-s.t)*.09:0);
-  if(live&&this.miss!=null&&t-this.miss<.5)D.text(c,T('Swipe up from the ball','Deslizá desde la pelota'),180,440,22);
+  if(live&&this.miss!=null&&t-this.miss<.5)D.text(c,T('Swipe up from the ball','Deslizá desde la pelota'),180,425,22);
   if(s){ // how hard it was: the light band is the right weight
     const x=v=>90+rt.clamp((v-240)/460,0,1)*180; c.fillStyle='rgba(14,42,61,.7)';c.beginPath();c.roundRect(90,562,180,12,6);c.fill();c.fillStyle='#7cc3ee';c.fillRect(x(GOOD[0]),562,x(GOOD[1])-x(GOOD[0]),12);c.fillStyle='#ffd75e';c.fillRect(x(s.v)-3,557,6,22);
     D.text(c,T('Soft','Suave'),58,568,17);D.text(c,T('Hard','Fuerte'),304,568,17) } }

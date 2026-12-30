@@ -12,6 +12,7 @@ Drills.header={ reps:3, info:{ name:()=>T('Header','Cabezazo'), short:()=>T('Win
   icon:'<circle cx="20" cy="23" r="7"/><path d="M8 38c2-7 22-7 24 0M20 13V9"/><circle cx="29" cy="8" r="4" fill="#fff"/><path d="M5 6c6-3 11-2 15 1" stroke-dasharray="3 4"/>' },
 
 ready(rt){ return this.mate?T('Keeper has the goal covered. Head it to your free team-mate.','El arquero tapa todo. Cabeceala al compañero libre.')
+  :this.corner?T('Corner, packed box. Hang above them and pick your side.','Córner, área llena. Quedate arriba y elegí el lado.')
   :rt.i===1?T('A rival jumps early to fool you. Watch the ball, not the rival.','Un rival salta antes para engañarte. Mirá la pelota.')
   :rt.i===3?T('This one hangs in the air. Be patient.','Esta queda colgada en el aire. Paciencia.')
   :rt.i===4?T('Fast and dipping. Jump sooner than you think.','Rápida y cae de golpe. Saltá antes de lo que pensás.')
@@ -24,7 +25,8 @@ start(rt,i){ const r=rt.rand,L=rt.level; this.from=Math.random()<.5?-1:1; this.C
   this.wait=r(.35,1); this.fl=[1.35,1.25,1.25,1.65,1.02][i]-L*.13; this.tb=this.wait+this.fl;
   this.high=[96,110,84,178,74][i]+r(-10,10); this.late=[0,0,0,-.42,.38][i];                      // late < 0 hangs, late > 0 dips at the end
   this.kx=180+(Math.random()<.5?-1:1)*r(26,42); this.k0=this.kx; this.dive=0;
-  this.mate=i===2?{x:this.from>0?r(52,80):r(280,308),y:216}:null; if(this.mate)this.kx=this.k0=180+Math.sign(this.mate.x-180)*-8;
+  this.corner=rt.sit===1; if(this.corner){ this.fl+=.12; this.tb=this.wait+this.fl; this.high+=22; this.late*=.6 }
+  this.mate=rt.sit===2||!rt.sit&&i===2?{x:this.from>0?r(52,80):r(280,308),y:216}:null; if(this.mate)this.kx=this.k0=180+Math.sign(this.mate.x-180)*-8;
   this.rx=this.C.x+this.from*56; this.rj=this.tb-UP-(i===1?r(.2,.26):r(.09,.15)); this.rh=.94;   // the rival never hangs quite as high at the right moment
   this.jump=null; this.p=this.q=null; this.up_=false; this.hit=null; this.now=0; this.early=null; this.net=false; this.b=this.pos(0) },
 // the ball's flight; u=1 at the dashed circle
@@ -61,8 +63,7 @@ after(rt,dt){ this.now+=dt; if(this.net)this.b.y=Math.min(GND-6,this.b.y+170*dt)
 
 draw(rt,c){ const V=rt.V,D=rt.Draw,t=this.now,W=V.x1-V.x0,C=this.C;
   const g=c.createLinearGradient(0,V.y0,0,GND);g.addColorStop(0,'#2d5f8f');g.addColorStop(1,'#7cc3ee');c.fillStyle=g;c.fillRect(V.x0,V.y0,W,GND-V.y0);
-  c.fillStyle='#1d4468';c.fillRect(V.x0,56,W,GND-56); for(let y=66,k=0;y<214;y+=14,k++)for(let x=V.x0+(k%2)*8;x<V.x1;x+=16){ const n=Math.abs((x*7+y*13|0)%5); c.fillStyle=[rt.kit.c1,rt.kit.c2,'#dfeefa','#3a6a93','#f6b40e'][n];c.globalAlpha=.45;c.beginPath();c.arc(x,y+(this.net?Math.sin(performance.now()/70+x)*4:0),4.8,0,7);c.fill() } c.globalAlpha=1;
-  c.fillStyle='#e9f3fa';c.fillRect(V.x0,216,W,GND-216); D.grass(c,V.x0,GND,V.x1,V.y1,58);
+  D.crowd(c,V.x0,V.y0,V.x1,224,rt.kit,rt.hype,.36); D.boards(c,V.x0,V.x1,224,GND-224,rt); D.grass(c,V.x0,GND,V.x1,V.y1,58);
   c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=4;c.beginPath();c.moveTo(V.x0,GND);c.lineTo(V.x1,GND);c.moveTo(0,GND);c.lineTo(-70,372);c.lineTo(430,372);c.lineTo(360,GND);c.stroke();
   c.fillStyle='rgba(255,255,255,.14)';c.fillRect(GL,BAR,GR-GL,GND-BAR);c.strokeStyle='rgba(255,255,255,.45)';c.lineWidth=1;c.beginPath();for(let x=GL;x<=GR;x+=14.6){c.moveTo(x,BAR);c.lineTo(x,GND)}for(let y=BAR;y<=GND;y+=13){c.moveTo(GL,y);c.lineTo(GR,y)}c.stroke();
   const inside=this.net&&rt.state==='after'; if(inside)this.ball(rt,c);
@@ -75,6 +76,7 @@ draw(rt,c){ const V=rt.V,D=rt.Draw,t=this.now,W=V.x1-V.x0,C=this.C;
     if(learn){ const m=this.mark(),on=t>this.tb-UP-.06&&this.jump==null; c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=3;c.setLineDash([2,9]);c.lineCap='round';c.beginPath();for(let u=0;u<=1;u+=.04){const p=this.pos(u);c.lineTo(p.x,p.y)}c.stroke();c.setLineDash([]);
       c.strokeStyle='#ffd75e';c.lineWidth=on?7:5;c.beginPath();c.arc(m.x,m.y,on?23:19,0,7);c.stroke() } }
   const jump=this.jump==null?0:hop(t,this.jump)*LEAP, rj=hop(t,this.rj)*LEAP*this.rh, sw=this.hit?Math.max(0,1-(t-this.hit.t)/.25):0;
+  if(this.corner)for(const [dx,k,o] of [[-118,1.02,.1],[104,1,-.06]]){ const x=C.x+this.from*dx; this.man(c,x,FEET-26,k,dx<0?rt.kit:rt.rival,hop(t,this.tb-UP+o)*LEAP*.7,true,0) }
   this.man(c,this.rx,FEET-3,1.2,rt.rival,rj,true,0); this.man(c,C.x,FEET,1.24,rt.kit,jump,true,sw*Math.sign((this.hit?.x??C.x)-C.x));
   if(this.jump==null&&rt.state!=='after'){ c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.ellipse(C.x,FEET+2,34,11,0,0,7);c.stroke() }
   // the flick being drawn, as the line the ball will take
