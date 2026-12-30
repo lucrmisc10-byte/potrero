@@ -54,7 +54,7 @@ function figure(body, club, name='', num='', opt={}) {
   const b=c.c2, pat={plain:`<path d="M0 60 30 30 12 24-10 60ZM100 60 70 30 88 24l22 36Z" fill="${b}" opacity="0"/>`,stripes:[12,30,48,66,84].map(x=>`<rect x="${x-3}" width="9" height="100" fill="${b}"/>`).join(''),hoop:`<rect y="40" width="100" height="22" fill="${b}"/>`,sash:`<path d="M20 0H36L82 86V100H72Z" fill="${b}"/>`,halves:`<rect x="50" width="50" height="100" fill="${b}"/>`,vee:`<path d="M20 10 50 54 80 10 90 18 50 76 10 18Z" fill="${b}"/>`}[c.pat];
   const top=Y(.866), tall=H*.41, trim=c.pat==='plain'?`<path d="M${l[4]}L${l[5]}M${r[4]}L${r[5]}M${l[0]}Q${-neck*.7} ${Y(.848)} 0 ${Y(.848)}Q${neck*.7} ${Y(.848)} ${r[0]}" fill="none" stroke="${b}" stroke-width="5"/>`:'';
   const room=2*(sh-arm), nameSize=Math.min(8.4,room/Math.max(4,String(name).length)*1.75), numSize=Math.min(H*.2,wa*1.75);
-  const text=num===''&&name===''?'':`<g class="sc-ink" font-family="Big Shoulders Display,Impact,sans-serif" font-weight="900" text-anchor="middle" fill="#fff" stroke="${line}" paint-order="stroke" stroke-linejoin="round"><text y="${Y(.772)}" font-size="${nameSize}" stroke-width="2">${esc(String(name).toUpperCase())}</text><text y="${Y(.755)+numSize*.88}" font-size="${numSize}" stroke-width="4">${esc(num)}</text></g>`;
+  const text=num===''&&name===''?'':`<g class="sc-ink" font-family="Archivo,sans-serif" font-weight="800" font-stretch="75%" text-anchor="middle" fill="#fff" stroke="${line}" paint-order="stroke" stroke-linejoin="round"><text y="${Y(.772)}" font-size="${nameSize}" stroke-width="2">${esc(String(name).toUpperCase())}</text><text y="${Y(.755)+numSize*.88}" font-size="${numSize}" stroke-width="4">${esc(num)}</text></g>`;
   const player=`<g class="sc-man"><ellipse cx="4" cy="1" rx="${kx+thigh*2+8}" ry="4.5" fill="#08281a" opacity=".4"/>${limb(-1)}${limb(1)}${leg(-1)}${leg(1)}
    ${solid(`M${-wa*1.04} ${Y(.5)}H${wa*1.04}L${kx+thigh+2.4} ${Y(.292)}Q${kx} ${Y(.28)} 1.6 ${Y(.292)}L0 ${Y(.345)}L-1.6 ${Y(.292)}Q${-kx} ${Y(.28)} ${-kx-thigh-2.4} ${Y(.292)}Z`,shorts,'#04121d33',wa*.45)}
    <rect x="${-neck*.72}" y="${-H+headH*1.5}" width="${neck*1.44}" height="${H*.09}" fill="#a2653f"/>
@@ -64,7 +64,7 @@ function figure(body, club, name='', num='', opt={}) {
   // against the wall: a line every 10 cm, the player's own height in yellow
   let wall=''; for(let h=0;h<=210;h+=10){ const big=h>=150; wall+=`<path d="M-400 ${-h}H400" stroke="#fff" stroke-width="${big?1:.5}" opacity="${big?.8:.35}"/>`; if(big&&h<=200&&(H<h-2||H>h+12))wall+=`<text x="-74" y="${-h-2}" class="sc-tick">${h}</text>` }
   const fromFoot=body.foot==='L'?-1:1, bx=fromFoot*(fx+calf+3);
-  return `<svg class="sc-figure sc-wall" viewBox="-76 -211 152 226" role="img" aria-label="${esc(bodyLine(body))}">${wall}<rect x="-400" y="-3" width="800" height="60" fill="#48a657"/><rect x="-400" y="5" width="800" height="60" fill="#3f9a4d"/>${player}
+  return `<svg class="sc-figure sc-wall" viewBox="-76 -211 152 226" role="img" aria-label="${esc(bodyLine(body))}">${wall}<rect x="-400" y="-3" width="800" height="60" fill="#1d4c2f"/><rect x="-400" y="5" width="800" height="60" fill="#1a4329"/>${player}
    <g class="sc-mark"><path d="M-400 ${-H}H400" stroke="#f6b40e" stroke-width="2"/><g transform="translate(76 ${-H})"><rect x="-46" y="-9" width="46" height="18" rx="3" fill="#f6b40e"/><text x="-23" y="5" text-anchor="middle" class="sc-tick sc-tall">${H} cm</text></g></g>
    <g class="sc-footmark"><path d="M${bx} -5h${fromFoot*7}" stroke="#0e2a3d" stroke-width="1.6"/><text x="${bx+fromFoot*9}" y="0" text-anchor="${fromFoot<0?'end':'start'}">${body.foot==='L'?T('Left','Zurda'):T('Right','Derecha')}</text></g></svg>`;
 }
@@ -82,8 +82,8 @@ function onboarding(el,opts) {
   const stop=()=>{timers.forEach(clearTimeout);timers=[]}, later=(f,ms)=>timers.push(setTimeout(()=>{ if(el.contains(root))f() },ms));
   let root;
   const go=n=>{ stop(); memo.step=clamp(n,0,4); paint(); el.scrollTop=0; const h=$('h1',root); if(h){h.tabIndex=-1;h.focus({preventScroll:true})} };
-  const shell=(body,foot)=>{
-    el.innerHTML=`<div class="sc-ob"><header><button type="button" class="sc-back" ${memo.step?'':'hidden'}>${T('Back','Volver')}</button><div class="sc-steps" role="img" aria-label="${T('Step','Paso')} ${memo.step+1} ${T('of','de')} 5">${[0,1,2,3,4].map(i=>`<i class="${i<=memo.step?'on':''}"></i>`).join('')}</div><button type="button" class="lang sc-lang">${T('Español','English')}</button></header><div class="sc-body">${body}</div><footer>${foot}</footer></div>`;
+  const shell=(body,foot,pic)=>{
+    el.innerHTML=`<div class="sc-ob ${pic?'photo':''}">${pic?Art.photo(pic):''}<header><button type="button" class="sc-back" ${memo.step?'':'hidden'}>${T('Back','Volver')}</button><div class="sc-steps" role="img" aria-label="${T('Step','Paso')} ${memo.step+1} ${T('of','de')} 5">${[0,1,2,3,4].map(i=>`<i class="${i<=memo.step?'on':''}"></i>`).join('')}</div><button type="button" class="lang sc-lang">${T('Español','English')}</button></header><div class="sc-body">${body}</div><footer>${foot}</footer></div>`;
     root=el.firstElementChild; $('.sc-back',root).onclick=()=>go(memo.step-1);
     $('.sc-lang',root).onclick=()=>{ opts.onLang?opts.onLang():Lang.set(Lang.code==='es'?'en':'es'); stop(); paint() };
   };
@@ -91,20 +91,17 @@ function onboarding(el,opts) {
   const paint=()=>[hello,you,draw,place,day][memo.step]();
 
   function hello() {
-    const row=(ic,h,p)=>`<li><i>${ic}</i><div><h2>${h}</h2><p>${p}</p></div></li>`, g=p=>`<svg viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-    shell(`<div class="sc-hero">${Art.scene(CLUB[memo.fav],memo.name||'Pibe',memo.num||'10',false)}</div><div class="pad stack"><h1>${T('From the potrero to legend','Del potrero a leyenda')}</h1><ol class="sc-beats">
-     ${row(g('<circle cx="20" cy="9" r="4"/><path d="M20 14v11l-6 10M20 25l7 9M11 20l9-4 9 5"/>'),T('Train by day','Entrená de día'),T('Three short drills with your thumb.','Tres ejercicios cortos con el pulgar.'))}
-     ${row(g('<circle cx="20" cy="20" r="15"/><path d="M20 11v9l7 5"/>'),T('Match at nine','Partido a las nueve'),T('Watch it live and tell your player what to do.','Miralo en vivo y dale órdenes a tu jugador.'))}
-     ${row(g('<path d="M12 6h16v10a8 8 0 0 1-16 0ZM12 9H5q0 9 8 9M28 9h7q0 9-8 9M20 24v7M13 34h14"/>'),T('Grow to legend','Crecé hasta ser leyenda'),T('Win your place, change clubs, lift titles.','Ganate el puesto, cambiá de club, levantá copas.'))}</ol></div>`,next(T('Start my career','Empezar mi carrera'))+(opts.onCoach?`<button type="button" class="plain sc-coach">${T('Or be the coach','O ser el técnico')}</button>`:''));
+    const row=(h,p)=>`<li><h2>${h}</h2><p>${p}</p></li>`;
+    shell(`<div class="pad stack"><h1>${T('From the potrero to legend','Del potrero a leyenda')}</h1><ol class="sc-beats">${row(T('Train by day','Entrená de día'),T('Three short drills with your thumb.','Tres ejercicios cortos con el pulgar.'))}${row(T('Match at nine','Partido a las nueve'),T('Watch it live and tell your player what to do.','Miralo en vivo y dale órdenes a tu jugador.'))}${row(T('Grow to legend','Crecé hasta ser leyenda'),T('Win your place, change clubs, lift titles.','Ganate el puesto, cambiá de club, levantá copas.'))}</ol></div>`,next(T('Start my career','Empezar mi carrera'))+(opts.onCoach?`<button type="button" class="plain sc-coach">${T('Or be the coach','O ser el técnico')}</button>`:''),'potrero');
     $('.sc-next',root).onclick=()=>go(1); const co=$('.sc-coach',root); if(co)co.onclick=opts.onCoach;
   }
 
   function you() {
-    shell(`<div class="sc-shirt" id="scShirt"></div><form class="pad stack" id="scForm"><h1>${T('Who are you?','¿Quién sos?')}</h1><div class="two"><label>${T('Name on the shirt','Nombre en la camiseta')}<input id="scName" maxlength="12" autocomplete="off" autocapitalize="words" placeholder="Pibe"></label><label>${T('Number','Número')}<input id="scNum" inputmode="numeric" maxlength="2" placeholder="10"></label></div>
+    shell(`<div class="sc-shirt">${Art.photo('alone')}<div id="scShirt"></div></div><form class="pad stack" id="scForm"><h1>${T('Who are you?','¿Quién sos?')}</h1><div class="two"><label>${T('Name on the shirt','Nombre en la camiseta')}<input id="scName" maxlength="12" autocomplete="off" autocapitalize="words" placeholder="Pibe"></label><label>${T('Number','Número')}<input id="scNum" inputmode="numeric" maxlength="2" placeholder="10"></label></div>
      <label>${T('The club you support','El club del que sos hincha')}<select id="scFav">${clubs.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
      <p class="sub">${T('You will start at a smaller club. Sign for yours one day and legend points count for more.','Vas a arrancar en un club más chico. Si un día firmás para el tuyo, los puntos de leyenda valen más.')}</p><button hidden></button></form>`,next(T('Next: draw my body','Sigue: sortear mi cuerpo')));
     const n=$('#scName',root), u=$('#scNum',root), f=$('#scFav',root); n.value=memo.name; u.value=memo.num; f.value=memo.fav;
-    const show=()=>{ u.value=u.value.replace(/\D/g,''); memo.name=n.value.trim(); memo.num=u.value.replace(/^0+/,''); memo.fav=f.value; $('#scShirt',root).innerHTML=`<svg viewBox="0 0 100 100" aria-hidden="true">${Art.shirt(CLUB[memo.fav],memo.name||'Pibe',memo.num||'10')}</svg>` };
+    const show=()=>{ u.value=u.value.replace(/\D/g,''); memo.name=n.value.trim(); memo.num=u.value.replace(/^0+/,''); memo.fav=f.value; $('#scShirt',root).innerHTML=`<b>${esc(memo.name||'Pibe')}</b><span class="num">${esc(memo.num||'10')}</span>` };
     show(); $('#scForm',root).oninput=show; $('#scForm',root).onsubmit=e=>{e.preventDefault();show();go(2)}; $('.sc-next',root).onclick=()=>{show();go(2)};
   }
 
@@ -157,7 +154,7 @@ function onboarding(el,opts) {
       ${li(T('Day','Día'),T('Train','Entrená'),T('Choose 3 skills, three attempts each. They decide your plays tonight, and physical training covers the rest. We show you how first.','Elegí 3 habilidades, tres intentos cada una. Deciden tus jugadas de la noche y el físico cubre el resto. Antes te mostramos cómo.'))}
       ${li('21:00',T('Kick-off','Arranca el partido'),T('Ten minutes, live. Watch and give your player orders. Good training makes you sharper.','Diez minutos en vivo. Mirás y le das órdenes a tu jugador. Si entrenaste bien, rendís más.'))}
       ${li('90’',T('Growth','Crecimiento'),T('You get a rating, and your skills go up or down.','Te ponen un puntaje, y tus habilidades suben o bajan.'))}</ol>
-      <div class="note"><b>${T('Your place is not safe.','El puesto no está asegurado.')}</b> ${T('Skip training and you get worse, and someone else starts.','Si no entrenás, empeorás y juega otro.')}</div></div>`,next(T('Into the game','A la cancha')));
+      <p class="sub"><b>${T('Your place is not safe.','El puesto no está asegurado.')}</b> ${T('Skip training and you get worse, and someone else starts.','Si no entrenás, empeorás y juega otro.')}</p></div>`,next(T('Into the game','A la cancha')),'lights');
     $('.sc-next',root).onclick=()=>{ const d={name:memo.name||'Pibe',num:memo.num||'10',fav:memo.fav,role:memo.role,draft}; Object.assign(memo,{key:'',step:0,role:'',shown:''}); opts.onDone(d) };
   }
   paint();
@@ -220,7 +217,7 @@ const pts=n=>n+' '+(n===1?T('point','punto'):T('points','puntos'));
 
 function squad(el,ctx) {
   const {S,rows,selection:sel}=ctx, club=CLUB[S.club], me=rows.find(r=>r.me);
-  el.innerHTML=`<div class="fix sc-top">${Art.kit(S.club)}<div><h1>${T('Squad','Plantel')}</h1><p>${esc(club.name)}</p></div></div><div class="pad stack">${sel?standing(S,sel,rows,me):`<p class="note">${T('The tournament is over. Places are fought for again when the next one starts.','Terminó el torneo. Los puestos se pelean de nuevo cuando empiece el próximo.')}</p>`}
+  el.innerHTML=`${Art.head('back',{cls:'short',title:T('Squad','Plantel'),sub:esc(club.name)})}<div class="pad stack">${sel?standing(S,sel,rows,me):`<p class="note">${T('The tournament is over. Places are fought for again when the next one starts.','Terminó el torneo. Los puestos se pelean de nuevo cuando empiece el próximo.')}</p>`}
    <h2>${sel?T('Likely eleven tonight','Probable equipo de hoy'):T('Last eleven','Último equipo')}</h2>${eleven(rows)}<h2>${T('Everyone','Todos')}</h2>${everyone(rows)}</div>`;
 }
 // Where I stand, why, and the one thing that would change it.
@@ -267,7 +264,7 @@ function player(el,ctx) {
   const main=Object.keys(R.w).sort((x,y)=>R.w[y]-R.w[x]), rest=Player.KEYS.filter(s=>!R.w[s]&&(s!=='keep'||S.role==='GK')).sort((x,y)=>S.attrs[y]-S.attrs[x]);
   let ahead=null; try{ if(S.phase!=='retired'&&(S.form||[]).length>2)ahead=Sim.projection(S) }catch{}
   const fact=(v,n)=>`<div><span class="num">${v}</span>${n}</div>`;
-  el.innerHTML=`<div class="fix sc-top sc-me"><svg viewBox="0 0 100 100" aria-hidden="true">${Art.shirt(CLUB[S.club],S.name,S.num)}</svg><div><h1>${esc(S.name)}</h1><p>${roleName(S.role)}, ${S.age} ${T('years old','años')}<br>${esc(CLUB[S.club].name)}</p></div><div class="r"><strong class="num">${Math.round(ovr)}</strong><p>${T('Overall','Media')}</p></div></div>
+  el.innerHTML=`${Art.head('alone',{l:esc(CLUB[S.club].name),r:T('Number ','Número ')+esc(S.num),html:`<div class="sc-who"><div><h1>${esc(S.name)}</h1><p>${roleName(S.role)}, ${S.age} ${T('years old','años')}</p></div><div><strong class="num">${Math.round(ovr)}</strong><p>${T('Overall','Media')}</p></div></div>`})}
    <div class="pad stack"><p class="sc-lead">${!hist.length?T('No matches yet. This is where you start.','Todavía sin partidos. Este es tu punto de partida.'):!back?T('One match played. The line starts here.','Un partido jugado. La línea empieza acá.'):`${change(moved)} ${span===1?T('in your last match','en tu último partido'):T(`over your last ${span} matches`,`en tus últimos ${span} partidos`)}.`} ${T('Your ceiling is around ','Tu techo ronda los ')}<b>${top}</b>.</p>
    <section><h2>${T('Overall, match by match','Tu media, partido a partido')}</h2><div id="scChart"></div></section>
    ${ahead?`<p class="note">${T(`Keep training like this (average ${ahead.train}) and you peak around <b>${ahead.peak.ovr}</b> at ${ahead.peak.age}.`,`Si seguís entrenando así (promedio ${ahead.train}), tu mejor nivel sería <b>${ahead.peak.ovr}</b> a los ${ahead.peak.age}.`)}</p>`:''}
@@ -289,6 +286,16 @@ function formList(S) {
 }
 
 // ---------- 4. after the match ----------
+// the nights that make the front page: a title, the debut, the first goal, three goals
+function bigDay(S,r,m,my,their,won) {
+  const c=S.career, n=esc(S.name), club=esc(CLUB[S.club].name), foe=esc(CLUB[S.club===r.home?r.away:r.home].name), line=`${club} ${my}, ${foe} ${their}.`, g=m?.goals||0; let o=null;
+  if(r.title)o={pic:'smoke',title:T(`${club}, champions`,`${club} campeón`),text:T(`${n} lifts the trophy at ${S.age}. The whole city is awake tonight.`,`${n} levanta la copa a los ${S.age}. Esta noche no duerme nadie.`),nums:[[c.titles.length,c.titles.length===1?T('title','título'):T('titles','títulos')],[c.goals,T('career goals','goles en total')],[Math.round(c.legend),T('legend points','puntos de leyenda')]]};
+  else if(!m)return;
+  else if(c.apps===1)o={pic:g?'arms':'bowl',title:g?T(`${n} scores on debut`,`${n} debutó con un gol`):T(`The debut of ${n}`,`Debutó ${n}`),text:`${line} ${T(`The first of many nights, ${m.started?'from the start':'off the bench'}.`,`La primera de muchas noches, ${m.started?'de titular':'desde el banco'}.`)}`};
+  else if(g>=3)o={pic:'arms',title:T(`${g===3?'Three':g} for ${n}`,`${g===3?'Tres':g} de ${n}`),text:`${line} ${T('The match ball goes home too.','Y la pelota se va a casa.')}`};
+  else if(g&&c.goals===g)o={pic:'arms',title:T(`The first goal of ${n}`,`El primer gol de ${n}`),text:`${line} ${T(`It took ${c.apps} matches. Nobody forgets the first one.`,`Tardó ${c.apps} partidos. El primero no se olvida.`)}`};
+  if(o)Art.cover({key:`${S.year}${S.half}${c.apps}${o.title}`,l:tour(S.half,S.year),r:`${my}-${their}`,nums:[[dec(m?.rating||0),T('rating','puntaje')],[g,g===1?T('goal','gol'):T('goals','goles')],[m?.min||0,T('minutes','minutos')]],btn:T('See the match report','Ver el resumen'),...o});
+}
 function report(el,ctx) {
   const {S,report:r,friends=[]}=ctx, m=r.me, L=r.label, us=r.home===S.club||r.away!==S.club?0:1, my=r.score[us], their=r.score[1-us], won=r.pens?r.won:my>their, res=won?T('You won','Ganamos'):my<their||r.pens?T('You lost','Perdimos'):T('A draw','Empatamos');
   const word=x=>x>=8.5?T('Unforgettable','Inolvidable'):x>=7.5?T('Great match','Partidazo'):x>=6.7?T('Good match','Buen partido'):x>=6?T('Just enough','Cumpliste'):x>=5?T('Not enough','No alcanzó'):T('A night to forget','Noche para el olvido');
@@ -328,8 +335,9 @@ function report(el,ctx) {
   const log=(r.duels||[]).map(d=>{ const v=MatchView.verdict(d,'me'); return `<li class="${v.won?'won':'lost'}"><b class="num">${d.min}'</b>${MatchView.chip(v.drill)}<div><b>${v.title} <em>${v.word}</em></b><span>${MatchView.sum(v)}</span></div><span class="num"><strong>${v.me.total}</strong> v ${v.foe.total}</span></li>` }).join('');
   const plays=log?`<section><h2>${T('Every play of yours','Todas tus jugadas')}</h2><ol class="sc-plays">${log}</ol></section>`:'';
   const duels=rows.length||easy?`<section><h2>${T('Your plays by skill','Tus jugadas por habilidad')}</h2>${rows.length?`<p>${T(`You won ${wins} of ${r.duels.length}.`,`Ganaste ${wins} de ${r.duels.length}.`)}</p>`:''}${Object.values(met).map(g=>`<p class="sc-tag">${T(`You ${g.w}, ${esc(g.name)} ${g.l}`,`Vos ${g.w}, ${esc(g.name)} ${g.l}`)}</p>`).join('')}<ul class="sc-grow">${easy}${rows.map(([t,k])=>`<li><strong class="num ${k.w*2>=k.n?'up':'dn'}">${k.w}/${k.n}</strong><div><b>${t}</b><span>${k.luck?T('Not trained, cards by luck','Sin entrenar, cartas al azar'):k.phys?T('From your physical training','De tu físico'):T('From your training','De tu entrenamiento')}</span></div><span class="num">${Math.round(k.sum/k.n)} v ${Math.round(k.his/k.n)}</span></li>`).join('')}</ul>${rows.length?`<p class="sub">${T('On the right, your average total against theirs.','A la derecha, tu total promedio contra el de ellos.')}</p>`:''}</section>`:'';
-  el.innerHTML=`<div class="sc-report"><div class="board sc-board"><div>${Art.kit(r.home)}${esc(CLUB[r.home].name)}</div><div><div class="num">${r.score[0]} - ${r.score[1]}</div><div class="clock num">${res}</div>${r.pens?`<small>${r.pens[0]}-${r.pens[1]} ${T('on penalties','en penales')}</small>`:`<small>${stage(L)}</small>`}</div><div>${Art.kit(r.away)}${esc(CLUB[r.away].name)}</div></div>
-   ${r.title?`<div class="duel sc-title"><h2>${T('Champions!','¡Campeones!')}</h2></div>`:''}
+  bigDay(S,r,m,my,their,won);
+  const winner=(r.pens?r.pens[0]>r.pens[1]:r.score[0]>r.score[1])?r.home:r.away, loser=winner===r.home?r.away:r.home, nm=id=>esc(CLUB[id].name), level=!r.pens&&my===their;
+  el.innerHTML=`<div class="sc-report">${Art.head(r.title?'smoke':won?'joy':level?'mist':'lights',{cls:'sc-board',l:stage(L),r:T('Full time','Final'),html:`<div class="sc-score ${r.score[0]+r.score[1]>18||r.score.some(x=>x>9)?'wide':''}">${Art.kit(r.home)}<div class="num">${r.score[0]}-${r.score[1]}</div>${Art.kit(r.away)}</div><h2>${level?T(`${nm(r.home)} and ${nm(r.away)} share the points`,`${nm(r.home)} y ${nm(r.away)} se reparten los puntos`):T(`${nm(winner)} beat ${nm(loser)}`,`${nm(winner)} le ganó a ${nm(loser)}`)}</h2><p class="res">${res}${r.pens?`, ${r.pens[0]}-${r.pens[1]} ${T('on penalties','en penales')}`:''}</p>`})}
    <div class="pad stack">${m?`<div class="sc-rate"><strong class="num ${m.rating>=7.5?'hi':m.rating<6?'lo':''}">${dec(m.rating)}</strong><div><h1>${word(m.rating)}</h1>${say.length?`<p class="sc-plus">${list(say)}</p>`:''}${cost.length?`<p class="sc-minus">${list(cost)}</p>`:''}<p class="sub">${m.min} ${T('minutes','minutos')}, ${m.started?T('from the start','de titular'):T('off the bench','desde el banco')}</p></div></div>
     ${made.length?`<dl class="sc-made">${made.map(([n,v,first])=>`<div><dt>${n}</dt><dd class="num ${first||Math.abs(v)<.05?'':v>0?'up':'dn'}">${first?dec(v):Math.abs(v)<.05?dec(0):sdec(v)}</dd></div>`).join('')}</dl>`:''}<div class="sc-tiles">${KEYS.map(k=>tile[k]()).map(([v,n])=>`<div><strong class="num">${v}</strong><span>${n}</span></div>`).join('')}</div>`
     :`<div class="sc-rate none"><strong class="num">–</strong><div><h1>${T('You did not come on','No entraste')}</h1><p>${T('No rating tonight, and nothing learned from playing.','Hoy no hay puntaje, y no aprendiste nada jugando.')}</p></div></div>`}

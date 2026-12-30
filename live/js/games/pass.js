@@ -84,7 +84,7 @@ draw(rt,c){ const V=rt.V,D=rt.Draw,t=this.now,s=this.shot; D.grass(c,V.x0,V.y0,V
   D.ball(c,this.b.x,this.b.y,10,s?rolled(s.v,t-s.t)*.09:0);
   if(live&&this.miss!=null&&t-this.miss<.5)D.text(c,T('Swipe up from the ball','Deslizá desde la pelota'),180,440,22);
   if(s){ // how hard it was: the light band is the right weight
-    const x=v=>90+rt.clamp((v-240)/460,0,1)*180; c.fillStyle='rgba(14,42,61,.7)';c.beginPath();c.roundRect(90,562,180,12,6);c.fill();c.fillStyle='#7cc3ee';c.fillRect(x(GOOD[0]),562,x(GOOD[1])-x(GOOD[0]),12);c.fillStyle='#ffd75e';c.fillRect(x(s.v)-3,557,6,22);
+    const x=v=>90+rt.clamp((v-240)/460,0,1)*180; c.fillStyle='rgba(8,12,13,.7)';c.beginPath();c.roundRect(90,562,180,12,6);c.fill();c.fillStyle='#7cc3ee';c.fillRect(x(GOOD[0]),562,x(GOOD[1])-x(GOOD[0]),12);c.fillStyle='#ffd75e';c.fillRect(x(s.v)-3,557,6,22);
     D.text(c,T('Soft','Suave'),58,568,17);D.text(c,T('Hard','Fuerte'),304,568,17) } }
 };
 }

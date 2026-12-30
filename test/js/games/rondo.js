@@ -52,7 +52,7 @@ update(rt,dt){ this.time+=dt; const H=this.heat(); this.turn+=this.spin*Math.min
 draw(rt,c){ const V=rt.V,D=rt.Draw,live=rt.state==='live'; D.grass(c,V.x0,V.y0,V.x1,V.y1); c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=4;c.beginPath();c.arc(CX,CY,R,0,7);c.stroke();
   const h=this.holder(); if(live&&rt.mode!=='real'){ const a=this.at(h),b=this.at(this.best()); c.strokeStyle='rgba(255,215,94,.6)';c.lineWidth=9;c.setLineDash([4,14]);c.lineCap='round';c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([]) }
   if(this.next>=0){ const a=this.at(h),b=this.at(this.next); c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=4;c.lineCap='round';c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke() }   // chosen, not played yet
-  for(let k=0;k<N;k++){ const p=this.at(k); if(k===h){ c.strokeStyle='rgba(14,42,61,.35)';c.lineWidth=6;c.beginPath();c.arc(p.x,p.y,28,0,7);c.stroke();
+  for(let k=0;k<N;k++){ const p=this.at(k); if(k===h){ c.strokeStyle='rgba(8,12,13,.35)';c.lineWidth=6;c.beginPath();c.arc(p.x,p.y,28,0,7);c.stroke();
       const left=this.fly||!live?1:Math.max(0,1-(rt.t-this.got)/(this.hold()+(this.n?0:.9))); c.strokeStyle=left<.4?'#ff8f78':'#ffd75e';c.lineWidth=6;c.lineCap='butt';c.beginPath();c.arc(p.x,p.y,28,-Math.PI/2,-Math.PI/2+Math.PI*2*left);c.stroke() }
     if(k===this.next){ c.strokeStyle='#fff';c.lineWidth=4;c.beginPath();c.arc(p.x,p.y,28,0,7);c.stroke() }
     D.man(c,p.x,p.y,Math.atan2(CY-p.y,CX-p.x),rt.kit.c1,rt.kit.c2,this.time*3+k) }

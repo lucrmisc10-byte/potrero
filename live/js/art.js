@@ -1,20 +1,33 @@
-// SVG art: shirts, kits, the stadium hero.
+// Pictures: club badges drawn here, photographs from img/ (free licence, see README), and the magazine cover for the big days.
 {
-const esc=U.esc;
+const esc=U.esc, FACE='Archivo,system-ui,sans-serif', BASE=window.IMG||'img/';
 let uid=0;
+// a round badge in the club's colours; with a number on it, it stands for a person of that club
 function shirt(c,name='',num='') {
-  const id='k'+(++uid), P='M30 8 42 4Q50 11 58 4L70 8 94 26 82 42 74 36V96H26V36L18 42 6 26Z', b=c.c2;
-  const pat={plain:`<path d="M42 4Q50 11 58 4L60 5Q50 16 40 5ZM6 26l12 16 4-3L10 23ZM94 26 82 42l-4-3 12-16Z" fill="${b}"/>`,stripes:[12,30,48,66,84].map(x=>`<rect x="${x-3}" width="9" height="100" fill="${b}"/>`).join(''),hoop:`<rect y="42" width="100" height="21" fill="${b}"/>`,sash:`<path d="M22 6 36 2 80 84V100H72Z" fill="${b}"/>`,halves:`<rect x="50" width="50" height="100" fill="${b}"/>`,vee:`<path d="M24 14 50 58 76 14 86 20 50 78 14 20Z" fill="${b}"/>`}[c.pat];
-  return `<clipPath id="${id}"><path d="${P}"/></clipPath><g clip-path="url(#${id})"><rect width="100" height="100" fill="${c.c1}"/>${pat}<path d="M62 0h40v100H66Q76 50 62 0Z" fill="#04121d" opacity=".16"/></g><path d="${P}" fill="none" stroke="#0e2a3d" stroke-width="1.8" stroke-linejoin="round"/>${num!==''?`<g font-family="Big Shoulders Display,Impact,sans-serif" font-weight="900" text-anchor="middle" fill="#fff" stroke="#0e2a3d" paint-order="stroke" stroke-linejoin="round"><text x="50" y="33" font-size="${Math.min(12,74/Math.max(4,name.length)*1.35)}" stroke-width="3">${esc(name.toUpperCase())}</text><text x="50" y="77" font-size="46" stroke-width="6">${esc(num)}</text></g>`:''}`;
+  const id='k'+(++uid), b=c.c2;
+  const pat={plain:`<circle cx="50" cy="50" r="42" fill="none" stroke="${b}" stroke-width="13"/>`,stripes:[4,29,54,79].map(x=>`<rect x="${x}" width="13" height="100" fill="${b}"/>`).join(''),hoop:`<rect y="36" width="100" height="28" fill="${b}"/>`,sash:`<path d="M-6 6 14-10 108 94 88 110Z" fill="${b}"/>`,halves:`<rect x="50" width="50" height="100" fill="${b}"/>`,vee:`<path d="M0 8 50 62 100 8V38L50 92 0 38Z" fill="${b}"/>`}[c.pat];
+  return `<clipPath id="${id}"><circle cx="50" cy="50" r="48"/></clipPath><g clip-path="url(#${id})"><rect width="100" height="100" fill="${c.c1}"/>${pat}<path d="M0 100V62Q50 84 100 62V100Z" fill="#000" opacity=".14"/></g><circle cx="50" cy="50" r="47.5" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="3"/>${num!==''?`<text x="50" y="${50+15.5}" font-family="${FACE}" font-weight="800" font-stretch="75%" font-size="44" text-anchor="middle" fill="#fff" stroke="#0b0f10" stroke-width="7" paint-order="stroke" stroke-linejoin="round">${esc(num)}</text>`:''}`;
 }
-const kit=id=>`<svg viewBox="0 0 100 100" aria-hidden="true">${shirt(CLUB[id])}</svg>`;
-function scene(c,name,num,night) {
-  const a=night?['#0b2233','#1f5b86']:['#58aee6','#d3ecfb']; let crowd='';
-  for(let r=0;r<7;r++)for(let i=0;i<41;i++)crowd+=`<circle cx="${i*10+(r%2)*5}" cy="${128+r*10}" r="3.6" fill="${[c.c1,c.c2,'#ffffff','#e2b08a','#24567c'][(i*7+r*11+i*r)%5]}"/>`;
-  const light=x=>`<path d="M${x-3} 126V84h6v42Z" fill="${night?'#3d6c8f':'#3f7ba5'}"/><rect x="${x-20}" y="66" width="40" height="22" rx="3" fill="#24567c"/>${[0,1,2,3,4,5].map(k=>`<circle cx="${x-13+k%3*13}" cy="${72+(k>2)*10}" r="4" fill="${night?'#fffbe0':'#cfe6f5'}"/>`).join('')}${night?`<path d="M${x-20} 88 ${x-90} 300H${x+90}L${x+20} 88Z" fill="#fff" opacity=".09"/>`:''}`;
-  let paper=''; for(let i=0;i<46;i++)paper+=`<rect x="${(i*151+i*i*13)%400}" y="${(i*89+i*i*7)%200}" width="5" height="8" transform="rotate(${i*37} ${(i*151+i*i*13)%400} ${(i*89+i*i*7)%200})" fill="${i%5?'#fff':'#f6b40e'}"/>`;
-  return `<svg class="scene" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="sk" x2="0" y2="1"><stop stop-color="${a[0]}"/><stop offset="1" stop-color="${a[1]}"/></linearGradient></defs><rect width="400" height="300" fill="url(#sk)"/>${light(48)}${light(352)}<path d="M0 118Q200 104 400 118V204H0Z" fill="#1d4468"/>${crowd}<rect y="196" width="400" height="14" fill="#fff"/><rect y="210" width="400" height="90" fill="${night?'#2e7a3c':'#48a657'}"/><path d="M0 236H400V262H0Z" fill="${night?'#348544':'#54b364'}"/>${paper}
-  <ellipse cx="212" cy="296" rx="78" ry="9" fill="#08281a" opacity=".45"/><g transform="translate(118 74)"><path d="M24 62 8 128q-2 12 8 12t10-10l12-56ZM140 62l16 66q2 12-8 12t-10-10l-12-56Z" fill="#b9764c"/><path d="M140 62l16 66q2 12-8 12-4-34-20-60Z" fill="#8f5634"/><path d="M42 160h80l6 70H88l-6-32-6 32H36Z" fill="${c.pat==='plain'&&c.c1!=='#ffffff'?c.c2:'#17212b'}" stroke="#0e2a3d" stroke-width="2"/><rect x="70" y="0" width="24" height="26" fill="#a2653f"/><g transform="translate(0 6) scale(1.64)">${shirt(c,name,num)}</g><ellipse cx="82" cy="-12" rx="22" ry="27" fill="#b9764c"/><path d="M59-6Q54-43 82-43t23 37q-2 14-9 17-14 6-28 0-7-4-9-17Z" fill="#2a1a12"/><path d="M96-38q12 10 9 32-2 14-9 17 6-24 0-49Z" fill="#160c07"/></g></svg>`;
+const kit=id=>`<svg class="kit" viewBox="0 0 100 100" aria-hidden="true">${shirt(CLUB[id])}</svg>`;
+
+// where the subject of each photo is, so it stays in view on any screen
+const AT={bowl:'38% 60%',lights:'70% 60%',potrero:'50% 80%',smoke:'50% 80%',joy:'62% 45%',mist:'35% 30%',arms:'80% 35%',board:'40% 40%',back:'50% 25%',alone:'70% 40%',run:'53% 55%',road:'55% 60%',wall:'50% 100%',pass:'70% 60%'};
+const UP=['head','juggle'], bg=(k,small)=>`background-image:url(${BASE}${small?'s-':''}${k}.webp);background-position:${small?UP.includes(k)?'50% 0':'50% 50%':AT[k]||'50% 50%'}`;
+// the photo of each skill, the same in training, in the match and in the report
+const PIC={run:'run',control:'juggle',finish:'kick',header:'head',pass:'pass',rondo:'potrero',dribble:'feet',cross:'corner',tackle:'tackle',intercept:'duel',saves:'dive',claim:'claim',block:'wall',mark:'back',physical:'road'};
+const photo=k=>`<div class="ph" style="${bg(k)}" aria-hidden="true"></div>`;
+// the top of a screen: photo, two small labels, and the title over its dark lower edge. Text comes already escaped
+const head=(pic,{title='',sub='',l='',r='',cls='',html=''}={})=>`<header class="hero ${cls}">${photo(pic)}${l||r?`<div class="top"><span>${l}</span><span>${r}</span></div>`:''}<div class="ttl">${title?`<h1>${title}</h1>`:''}${sub?`<p>${sub}</p>`:''}${html}</div></header>`;
+
+// the cover of the magazine, over whatever screen is there. It changes nothing: closing it shows that screen
+let open=null, told="";
+const paper=({pic,l='',r='',title,text='',nums=[]})=>`<div class="cv-top">${photo(pic)}<div class="mast" aria-hidden="true">Potrero</div><div class="dt"><span>${l}</span><span>${r}</span></div></div><div class="cv-in"><h1 class="${title.length>24?'long':''}">${title}</h1>${text?`<p>${text}</p>`:''}${nums.length?`<div class="ln">${nums.map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('')}</div>`:''}`;
+function cover(o) { // key: the same day is told only once, even when its screen is drawn again
+  if(o.key&&o.key===told)return; told=o.key||""; close(); const d=document.createElement('div'); d.className='cover'; d.setAttribute('role','dialog'); d.setAttribute('aria-modal','true');
+  d.innerHTML=`${paper(o)}<button type="button" class="ink">${o.btn||T('Continue','Seguir')}</button></div>`; document.getElementById('app').append(d); open=d;
+  const b=d.querySelector('.ink'); b.onclick=()=>{ b.disabled=true; if(open===d)open=null; d.classList.add('off'); setTimeout(()=>d.remove(),380); o.next?.() }; // it stays a moment as a shield, so a double tap does not press what is below b.focus({preventScroll:true}); return d;
 }
-window.Art={shirt,kit,scene};
+function close() { open?.remove(); open=null }
+addEventListener('keydown',e=>{ if(open&&e.key==='Escape')open.querySelector('.ink').click() });
+window.Art={shirt,kit,photo,bg,PIC,head,cover,paper,close};
 }

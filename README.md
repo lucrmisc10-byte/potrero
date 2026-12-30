@@ -6,3 +6,5 @@ A football career game for the phone, set in the Argentine first division. You a
 - `live/` is the shared league: people sign up, everybody plays in the same first division, and every match starts at 21:00 in Buenos Aires. The server part is in `live/supabase/`.
 
 Plain JavaScript, no build step. Open `test/index.html` through any web server.
+
+Photos in `img/` are from Unsplash, under the Unsplash licence, with other clubs' names and sponsors blurred.
