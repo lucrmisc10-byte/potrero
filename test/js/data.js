@@ -34,8 +34,9 @@ WG:{name:['Winger','Extremo'],short:['WG','EXT'],slots:2,core:['dribble','cross'
 ST:{name:['Striker','Delantero'],short:['ST','DEL'],slots:1,core:['finish','run'],alt:['control','header','dribble'],w:{shoot:.32,move:.2,touch:.13,pace:.12,aerial:.12,strength:.11}}};
 // What each drill trains: main skill first (full gain), then side skills (partial gain).
 // The skills of each position in three groups: recommended, less common, rare. The number is about how many of those plays he
-// meets a night (measured with dev/totals.html). The rondo has none: it decides his simple passes, which are not plays.
-// Any of them can be chosen to train; the first three are the suggestion for a new player.
+// meets a night (measured with dev/totals.html). The short pass (rondo) has none: it decides his simple passes, which are not plays.
+// Under day: what he plays every day, one attempt each. The ones he meets most come in two different situations (2), the
+// others in one (1), and what is odd in his position is left out.
 { const P={
   GK:[{saves:9,claim:7,rondo:0},{pass:0,control:0},{}],
   CB:[{header:3,tackle:2,intercept:1,rondo:0},{mark:1,block:1},{pass:0,control:0,dribble:0,cross:0,run:0,finish:0}],
@@ -43,12 +44,19 @@ ST:{name:['Striker','Delantero'],short:['ST','DEL'],slots:1,core:['finish','run'
   MF:[{rondo:0,tackle:6,intercept:3,pass:2},{header:2,dribble:1,control:0,cross:1,run:1,finish:0},{mark:1,block:0}],
   WG:[{dribble:5,cross:5,pass:5,rondo:0},{finish:2,header:2,run:1,control:1},{tackle:3,intercept:2,mark:0,block:0}],
   ST:[{finish:5,dribble:6,header:4,rondo:0},{control:2,run:1,pass:1},{tackle:2,intercept:1,mark:0,cross:0,block:0}]};
-  for(const r in P){ ROLES[r].groups=P[r].map(g=>Object.keys(g)); ROLES[r].plays=Object.assign({},...P[r]) } }
+  const D={
+  GK:{saves:3,claim:3,rondo:1},
+  CB:{header:2,tackle:2,intercept:2,rondo:1,mark:1,block:1},
+  FB:{tackle:2,cross:2,mark:2,rondo:1,header:1,intercept:1,dribble:1,pass:1},
+  MF:{tackle:2,intercept:2,pass:2,rondo:1,header:1,dribble:1,cross:1,run:1},
+  WG:{dribble:2,cross:2,pass:2,rondo:1,finish:1,header:1,control:1,tackle:1,intercept:1},
+  ST:{finish:2,dribble:2,header:2,rondo:1,control:1,run:1,pass:1,tackle:1}};
+  for(const r in P){ ROLES[r].day=D[r]; ROLES[r].groups=P[r].map(g=>Object.keys(g)); ROLES[r].plays=Object.assign({},...P[r]) } }
 window.TRAINS={run:['move','pace'],control:['touch','strength'],finish:['shoot'],header:['aerial','strength'],pass:['pass'],rondo:['pass','touch'],dribble:['dribble','pace'],cross:['pass','stamina'],tackle:['tackle','strength'],intercept:['move','tackle','stamina'],saves:['keep','pace'],claim:['aerial','keep'],block:['tackle','strength'],mark:['move','tackle','stamina']};
 }
 // Each skill's colour, the same in training, in the match and in the report.
 window.TINT={run:'#2678ae',control:'#a86d00',finish:'#c93f27',pass:'#1f6f8b',cross:'#7a4fa3',dribble:'#b0552a',header:'#355c9a',tackle:'#8a3324',intercept:'#4d6a2d',saves:'#0e2a3d',claim:'#5d4a8a',block:'#6b3f2a',mark:'#2f6b57',rondo:'#2b7a4b',physical:'#0e2a3d'};
-// Three match situations for each skill, one a day in turn: [name, name in Spanish, what is going on, in Spanish].
+// Three match situations for each skill, taking turns from day to day: [name, name in Spanish, what is going on, in Spanish].
 window.SITS={
 run:[['Through the middle','Por el medio','Your midfielder looks up. Go behind them, not a second before.','Tu volante levanta la cabeza. Andá a la espalda, ni un segundo antes.'],['To the far post','Al segundo palo','The ball is on the wing. The space is on the other side.','La pelota está en la banda. El espacio está del otro lado.'],['Counter-attack','De contra','They all came forward. There is half a pitch behind them.','Se vinieron todos. Hay media cancha a sus espaldas.']],
 control:[['Between the lines','Entre líneas','You get it with a turn to make. One touch and you are facing goal.','Te llega para girar. Un toque y quedás de frente al arco.'],['The long ball','El pelotazo','It has been in the air for ever. Bring it down as if it were easy.','Viene del cielo. Bajala como si fuera fácil.'],['Marker on your back','Con la marca encima','You can feel their breath. A soft touch, away from them.','Lo tenés respirándote en la nuca. Un toque suave, lejos.']],

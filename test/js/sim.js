@@ -2,7 +2,9 @@
 // Text returned here (why, status text) may contain friends' names: screens must U.esc it.
 //
 //   newCareer({name,num,fav,draft,role,age}) -> S        migrate(v1save) -> S | null
-//   drillsToday(S) -> [3 drill ids]: the ones I chose so far, then what I did last time as a suggestion
+//   drillsToday(S) -> the situations of my position; slots(S) -> the same one by one, in the order they are played:
+//       [{d,k,n,sit,step,score}]: k-th of n attempts at d today, which of its three situations, how tricky (0-4), score or null
+//   score(S,d,k,x,again) -> writes one down; again: the one second chance of the day, the new score replaces the old one
 //   selection(S,friends) -> {expected, start, at, unused, gap, need, status, label, why, rival:{id,name,ovr,friend}|null, score:{me,rival}, mine, theirs}
 //       expected: true while drills are left today; those count as you usually train. kickoff uses what you really did.
 //       at: minute you come on when benched. need: training average that wins the place tonight (null = out of reach).
@@ -64,15 +66,29 @@ const label=S=>({year:S.year,half:S.half,day:S.day,phase:S.friendly&&S.phase==='
 const rawOverall=S=>Player.overall(S.attrs,S.role), overall=S=>Math.round(rawOverall(S));
 const value=S=>Math.max(.1,Math.pow(rawOverall(S)/57,9)*.5*(S.age<24?1.4:S.age>30?.45:1));
 const rank=S=>{let i=0;RANKS.forEach((r,k)=>{if(S.career.legend>=r[0])i=k});return i};
-// Every day I choose any three skills to train. Places still open are filled with the last choice, or with the plays my
-// position meets most: a suggestion on screen, and the drills that count as skipped if I leave it at that.
-const PICKS=3, picked=S=>Object.keys(S.train||{}).filter(d=>S.train[d]!=null&&TRAINS[d]).slice(0,PICKS);
-const drillsToday=S=>{ const l=picked(S); for(const d of [...(S.habit||[]),...Object.keys(ROLES[S.role].plays)])if(l.length<PICKS&&!l.includes(d))l.push(d); return l };
-const usual=S=>drillsToday({role:S.role,habit:S.habit});
+// Every day I play all the situations of my position, one attempt each: two different ones of the plays I meet most, one of the
+// others. (Until 30 December 2026 one chose three and did each three times. Such a hand stays as it is: it counts as played.)
+const drillsToday=S=>{ const l=Object.keys(ROLES[S.role].day); for(const d in S.train||{})if(S.train[d]!=null&&TRAINS[d]&&!l.includes(d))l.push(d); return l };
+const usual=S=>Object.keys(ROLES[S.role].day);
+const mean=l=>Math.round(U.avg(l.map(x=>x||0)));
+// the next day always brings another one, and the second is never the first again
+const sitOf=(S,d,k=0)=>((S.day||0)+(S.stage||0)+(S.half||0)*17+S.year+k+(U.hash(d)>>>3))%3;
+function slots(S) {
+  const D=ROLES[S.role].day, out=[], most=Math.max(...Object.values(D));
+  for (let k=0;k<most;k++) for (const d in D) if (k<D[d]) { const n=D[d], h=S.cards?.[d]||(S.train?.[d]!=null?[S.train[d]]:[]), luck=U.hash(S.year,S.half,S.day,S.stage||0,d,k)>>>5;
+    out.push({d,k,n,sit:sitOf(S,d,k),step:n===1?1+luck%3:k?3+luck%2:luck%2,score:h.length>n||h.length&&!S.cards?.[d]?mean(h):k<h.length?h[k]||0:null}) }
+  return out;
+}
+function score(S,d,k,x,again) {
+  const n=ROLES[S.role].day[d], h=[...(S.cards?.[d]||[])]; if(!n||!(k>=0&&k<n)||(again?S.again||k>=h.length:k!==h.length))return false;
+  if(again)S.again={d,k,was:h[k]}; h[k]=x; S.cards={...S.cards,[d]:h}; S.train={...S.train,[d]:mean(h)}; return true;
+}
 // A day trained before duels existed has averages only: use them as the cards.
 const cardsOf=S=>{ const c={...(S.cards||{})}; for(const d in S.train)if(!c[d]&&S.train[d]!=null)c[d]=[S.train[d]]; return c };
-// a skipped drill counts as zero; skipping all three is "no training"
-const trainAvg=S=>{ const l=drillsToday(S); return l.every(d=>S.train[d]==null)?null:U.avg(l.map(d=>S.train[d]||0)) };
+// How the day went, 0-100. What I did not play is worth what it is worth on the night: the physical at three quarters, or
+// luck, which gives 25 on average. Nothing at all is "no training".
+const trainAvg=S=>{ const l=slots(S), p=S.cards?.physical; if(!p&&l.every(s=>s.score==null))return null; const rest=p?.length?mean(p)*.75:25; return U.avg(l.map(s=>s.score??rest)) };
+const allDone=S=>slots(S).every(s=>s.score!=null);
 
 function newCareer({name,num,fav,draft,role,world,age}) {
   age=STARTS.includes(+age)?+age:START_AGE; world=world??freshSeed(); const p=Player.create(draft,role,age), r=U.rng(U.hash(world,'start'));
@@ -157,25 +173,27 @@ function team(S,club,friends,avg,sure) { // sure: I start whatever the scores sa
 // Before training is finished we show tonight as expected: drills still to do count at your recent level.
 // kickoff always uses what you really did.
 function outlook(S) {
-  const l=drillsToday(S); if(l.every(d=>S.train[d]!=null))return {avg:trainAvg(S),guess:false};
-  const past=(S.form||[]).slice(0,5).map(f=>f.t||0), usual=past.length?U.avg(past):60, sum=l.reduce((s,d)=>s+(S.train[d]??usual),0);
-  return {avg:sum>0?sum/3:null,guess:true};
+  if(allDone(S))return {avg:trainAvg(S),guess:false};
+  const past=(S.form||[]).slice(0,5).map(f=>f.t||0), usual=past.length?U.avg(past):60, avg=U.avg(slots(S).map(s=>s.score??usual));
+  return {avg:avg>0?avg:null,guess:true};
 }
 // The first night of a career. Nobody forgets a debut, so it does not depend on beating anyone.
+// Playing most of the day is enough for the coach to put you in from the start.
+const DEBUT=6, count=S=>slots(S).filter(s=>s.score!=null).length;
 const isDebut=S=>!S.career.apps&&!(S.hist||[]).length&&(S.shared||S.phase==='league'&&S.day===0)&&S.age===(S.from||START_AGE);
 // How many good training days (80) until the place is mine, or null if that is more than 15: a count like 42 only discourages.
 function daysToPlace(S,gapGood) {
   const R=ROLES[S.role], start=rawOverall(S); let attrs=S.attrs;
-  for (let d=1;d<=15;d++) { const drills=usual(S); attrs=Player.grow({attrs,caps:S.caps,age:S.age,role:S.role,drills,train:Object.fromEntries(drills.map(k=>[k,80])),report:{min:30,rating:6.4}}).attrs;
+  for (let d=1;d<=15;d++) { const drills=usual(S); attrs=Player.grow({attrs,caps:S.caps,age:S.age,role:S.role,drills,day:true,train:Object.fromEntries(drills.map(k=>[k,80])),report:{min:30,rating:6.4}}).attrs;
     if (Player.overall(attrs,S.role)-start+gapGood>=0) return d }
   return null;
 }
 function mySelection(S,friends,avg,guess=false) {
-  const debut=isDebut(S), done=drillsToday(S).filter(d=>S.train[d]!=null).length, t=team(S,S.club,friends,avg,debut&&(guess||done===3)), {gap,rival,score,start}=t.info, xi=U.avg(t.picks.filter(x=>!x.p.me).map(x=>x.p.ovr));
+  const debut=isDebut(S), done=count(S), t=team(S,S.club,friends,avg,debut&&(guess||done>=DEBUT)), {gap,rival,score,start}=t.info, xi=U.avg(t.picks.filter(x=>!x.p.me).map(x=>x.p.ovr));
   // Train decently and you always get on by minute 65. After a skipped or poor day, a coach who sees you far behind
   // leaves you unused or, one night in three, gives you the last quarter of an hour. On a debut you get on early anyway.
   const poor=!start&&!debut&&gap<-9&&(avg==null||avg<60), pity=U.rng(U.hash(S.world,S.year,S.half,dayIndex(S),'pity'))()<.35;
-  const unused=poor&&!pity, at=start?0:debut?30-5*done:unused?null:poor?75:Math.round(clamp(54-gap*.9,55,65));
+  const unused=poor&&!pity, at=start?0:debut?30-3*done:unused?null:poor?75:Math.round(clamp(54-gap*.9,55,65));
   const withTrain=a=>gap-score.sharp+(Player.sharp(a)-1)*40;
   let need=debut?0:null; for (let a=0;a<=100&&need==null;a+=5) if (withTrain(a)>=0) need=a;
   const days=need==null?daysToPlace(S,withTrain(80)):0;
@@ -187,8 +205,8 @@ function mySelection(S,friends,avg,guess=false) {
   const on=unused?T('You stay on the bench tonight.','Hoy te quedás en el banco.'):poor?T('You get the last 15 minutes.','Te dan los últimos 15 minutos.'):T(`You come on around minute ${at}.`,`Entrás cerca del minuto ${at}.`);
   const away=need!=null?'':days?T(`About ${days} good ${days===1?'day':'days'} and the place is yours.`,`Con unos ${days} ${days===1?'buen día':'buenos días'} el puesto es tuyo.`)
     :T('Win minutes from the bench, or look for a club where you start in the next window.','Ganate minutos desde el banco o, en el próximo mercado, buscá un club donde seas titular.');
-  const why=debut?(guess?T('Your debut. Play all three situations and the coach starts you tonight.','Tu debut. Jugá las tres situaciones y el técnico te pone de titular.')
-      :start?T('Your debut. The coach gives you a place in the eleven tonight.','Tu debut. El técnico te da un lugar entre los once.'):T(`Your debut. You did not play all your situations, so you come on around minute ${at}.`,`Tu debut. No jugaste todas tus situaciones, así que entrás cerca del minuto ${at}.`))
+  const why=debut?(guess?T(`Your debut. Play at least ${DEBUT} situations and the coach starts you tonight.`,`Tu debut. Jugá al menos ${DEBUT} situaciones y el técnico te pone de titular.`)
+      :start?T('Your debut. The coach gives you a place in the eleven tonight.','Tu debut. El técnico te da un lugar entre los once.'):T(`Your debut. You played fewer than ${DEBUT} situations, so you come on around minute ${at}.`,`Tu debut. Jugaste menos de ${DEBUT} situaciones, así que entrás cerca del minuto ${at}.`))
     :news+(guess?(need==null?days?T(`${who} is ahead of you for now. ${away} Play your situations and you still get minutes in the second half.`,`${who} está por delante, por ahora. ${away} Jugá tus situaciones y sumás minutos en el segundo tiempo.`):T(`${who} is well ahead of you. ${away}`,`${who} te saca bastante ventaja. ${away}`)
         :need===0?T('Play your situations and you start.','Jugá tus situaciones y sos titular.')
         :T(`If you average ${need} or more in your situations, you start ahead of ${who}.`,`Si promediás ${need} o más en tus situaciones, sos titular antes que ${who}.`))
@@ -282,13 +300,13 @@ function fullTime(S,result) {
   const fav=S.club===S.fav, legend=Math.round(legendParts.reduce((s,p)=>s+p.n,0)*(fav?LEGEND.fav:1)); c.legend+=legend;
 
   // growth
-  const before={...S.attrs}, ovrBefore=rawOverall(S), g=Player.grow({attrs:S.attrs,caps:S.caps,age:S.age,role:S.role,train:S.train,report:me,drills});
+  const before={...S.attrs}, ovrBefore=rawOverall(S), g=Player.grow({attrs:S.attrs,caps:S.caps,age:S.age,role:S.role,train:S.train,report:me,drills,day:true});
   S.attrs=Object.fromEntries(Object.entries(g.attrs).map(([k,v])=>[k,Math.round(v*1000)/1000])); const ovrAfter=rawOverall(S), t=avg==null?null:Math.round(avg);
   // per-skill changes of the last five matches, newest first
   S.moves=[Object.fromEntries(Object.keys(S.attrs).map(k=>[k,Math.round((S.attrs[k]-before[k])*100)/100]).filter(([,d])=>d)),...(S.moves||[])].slice(0,5);
   S.form=[{r:me?me.rating:null,g:me?.goals||0,a:me?.assists||0,min:me?me.min:0,t},...S.form].slice(0,15);
   S.hist.push({y:S.year,half:S.half,day,ovr:Math.round(ovrAfter*10)/10,r:me?me.rating:null,t,min:me?me.min:0}); if(S.hist.length>400)S.hist=S.hist.slice(-400);
-  if(picked(S).length)S.habit=drills; S.train={}; S.cards={}; S.live=null;
+  S.train={}; S.cards={}; delete S.again; delete S.habit; S.live=null;
   // person against person: a running score with each friend you have met in a duel
   const spec=new Map([setup.home,setup.away].flatMap(t=>[...t.players,...t.bench]).map(p=>[p.id,p])), duels=(result.duels||[]).filter(d=>d.att.concat(d.def).some(c=>c.id===ME)).map(d=>{ const mine=d.att.some(q=>q.id===ME); return {...d,mine,won:mine?d.win:!d.win,foes:(mine?d.def:d.att).map(q=>({...q,name:spec.get(q.id)?.name||'',friend:!!spec.get(q.id)?.friend}))} });
   S.versus=S.versus||{}; for(const d of duels)for(const f of d.foes)if(f.friend){ const id=f.id.slice(2), v=S.versus[id]=S.versus[id]||{w:0,l:0,name:f.name}; v.name=f.name; d.won?v.w++:v.l++ }
@@ -323,7 +341,7 @@ function endTournament(S,r) {
   S.phase='window';
 }
 function transfer(S,id) {
-  S.club=id; S.age++; S.run=emptyRun(); S.mates={}; S.train={}; S.cards={}; S.live=null; S.rival=null; S.offers=null; S.sold=false; S.day=0; S.stage=0; S.bracket=null; S.seed=null; S.phase='league'; S.table=emptyTable();
+  S.club=id; S.age++; S.run=emptyRun(); S.mates={}; S.train={}; S.cards={}; delete S.again; S.live=null; S.rival=null; S.offers=null; S.sold=false; S.day=0; S.stage=0; S.bracket=null; S.seed=null; S.phase='league'; S.table=emptyTable();
   if (S.half===0) S.half=1; else { S.half=0; S.year++; S.fixture=fixture(U.rng(U.hash(S.world,S.year,'fixture'))) }
   const r=U.rng(U.hash(S.world,S.year,S.half,'drift')); for (const c of CLUBS) S.drift[c.id]=Math.round(clamp((S.drift[c.id]||0)+(r()-.5)*4,-7,7)*100)/100;
 }
@@ -332,7 +350,7 @@ function transfer(S,id) {
 function projection(S,train) {
   const recent=(S.form||[]).slice(0,10).map(f=>f.t||0), avg=train??(recent.length?U.avg(recent):60), R=ROLES[S.role], points=[{age:S.age,ovr:overall(S)}]; let attrs=S.attrs;
   for (let age=S.age,left=Math.max(0,MATCHDAYS-dayIndex(S));age<=LAST_AGE;age++,left=MATCHDAYS) {
-    for (let d=0;d<left;d++) { const drills=usual(S); attrs=Player.grow({attrs,caps:S.caps,age,role:S.role,drills,train:avg>0?Object.fromEntries(drills.map(k=>[k,avg])):{},report:avg>0?{min:75,rating:6.7}:null}).attrs }
+    for (let d=0;d<left;d++) { const drills=usual(S); attrs=Player.grow({attrs,caps:S.caps,age,role:S.role,drills,day:true,train:avg>0?Object.fromEntries(drills.map(k=>[k,avg])):{},report:avg>0?{min:75,rating:6.7}:null}).attrs }
     points.push({age:age+1,ovr:Math.round(Player.overall(attrs,S.role))});
   }
   return {train:Math.round(avg),points,peak:points.reduce((b,p)=>p.ovr>b.ovr?p:b)};
@@ -364,7 +382,7 @@ function migrate(old) {
   Object.assign(S.career,{apps:num(c.apps,0),goals:num(c.goals,0),legend:num(c.legend,0),titles:arr(c.titles).filter(t=>CLUB[t?.[2]]),
     log:arr(c.log).filter(l=>CLUB[l?.club]).map(l=>({half:l.half?1:0,year:num(l.year,2027),club:l.club,apps:num(l.apps,0),goals:num(l.goals,0),assists:0,avg:num(l.avg,0),pos:num(l.pos,0),mine:!!l.mine,ovr:null}))});
   S.form=arr(old.form).slice(0,15).filter(f=>f&&f.r!=null).map(f=>({r:clamp(num(f.r,6),1,10),g:num(f.g,0),a:0,min:90,t:null}));
-  for (const d of Object.keys(TRAINS)) if (old.train?.[d]!=null&&picked(S).length<PICKS) S.train[d]=int(old.train[d],0,0,100);
+  for (const d of Object.keys(TRAINS)) if (old.train?.[d]!=null&&ROLES.ST.day[d]) S.train[d]=int(old.train[d],0,0,100);
   return S;
 }
 // Until physical training came in, the rondo was the card for everything else. A day saved back then has its scores without
@@ -372,11 +390,11 @@ function migrate(old) {
 function tidy(S) {
   const old=c=>c&&c.rondo&&!c.physical&&S.train?.rondo==null, turn=c=>{ if(old(c)){ c.physical=c.rondo; delete c.rondo } };
   const me=S.live?.setup&&[S.live.setup.home,S.live.setup.away].flatMap(t=>[...(t.players||[]),...(t.list||[]),...(t.bench||[])]).find(p=>p.id===ME);
-  if(S.pend?.d==='rondo'&&picked(S).length>=PICKS)S.pend.d='physical';
+
   if(S.body&&!Player.giftFits(S.body.gift,S.body))S.body.gift=Player.giftFor(S.body); // gifts from before they had to go with the body
   turn(S.cards); if(S.deck)turn(S.deck.c); if(me)turn(me.cards); return S;
 }
 // for the server of the shared league (server.js)
-const shared={team,mySelection,myScore,learnUsual,endTournament,emptyRun,trainAvg,tonight,rawOverall,NIGHT,ME,isDebut,LIFT};
-window.Sim={STARTS,seasons:age=>LAST_AGE-age+1,shared,league:{freshSeed,fixture,emptyTable,str,quick,book,nightRng,dayIndex,shootout,label},tidy,MATCHDAYS,RANKS,LABELS,LEGEND,clamp,newCareer,migrate,nextMatch,meets,transfer,standings,overall,value,rank,str,drillsToday,trainAvg,selection,squad,kickoff,fullTime,projection,picked,PICKS,cardsOf};
+const shared={team,mySelection,outlook,allDone,played:count,DEBUT,myScore,learnUsual,endTournament,emptyRun,trainAvg,tonight,rawOverall,NIGHT,ME,isDebut,LIFT};
+window.Sim={STARTS,seasons:age=>LAST_AGE-age+1,shared,league:{freshSeed,fixture,emptyTable,str,quick,book,nightRng,dayIndex,shootout,label},tidy,MATCHDAYS,RANKS,LABELS,LEGEND,clamp,newCareer,migrate,nextMatch,meets,transfer,standings,overall,value,rank,str,drillsToday,slots,sitOf,score,trainAvg,allDone,selection,squad,kickoff,fullTime,projection,cardsOf};
 }

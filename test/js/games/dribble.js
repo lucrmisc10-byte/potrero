@@ -12,8 +12,8 @@ Drills.dribble={ late:true, reps:3, info:{ name:()=>T('Dribble','Gambeta'), shor
     T('Flick to the side when it turns yellow. Too early and the defender reads you.','Deslizá al costado cuando se pone amarillo. Si te apurás, te lee.')],
   icon:'<path d="M9 36c0-9 20-8 20-17S15 13 15 5"/><circle cx="15" cy="5" r="3" fill="#fff"/><path d="m8 18 6 6m0-6-6 6M27 28l6 6m0-6-6 6"/>' },
 
-ready(rt){ return this.wing&&!rt.i?T('Tight against the touchline. Dodge with a short flick.','Contra la raya, poco lugar. Esquivá con toque corto.'):this.last1&&!rt.i?T('Only the last defender. Beat them and you are through.','Solo queda el último. Pasalo y te vas solo.'):this.bluff?T('The last one bluffs: the ring stops once. Do not bite.','El último amaga: su anillo frena una vez. No te apures.')
-  :rt.i?T('Quicker feet now. Short touches near them, dodge late.','Ahora son más rápidos. Toques cortos y esquivá tarde.')
+ready(rt){ return this.wing&&rt.first?T('Tight against the touchline. Dodge with a short flick.','Contra la raya, poco lugar. Esquivá con toque corto.'):this.last1&&rt.first?T('Only the last defender. Beat them and you are through.','Solo queda el último. Pasalo y te vas solo.'):this.bluff?T('The last one bluffs: the ring stops once. Do not bite.','El último amaga: su anillo frena una vez. No te apures.')
+  :!rt.first?T('Quicker feet now. Short touches near them, dodge late.','Ahora son más rápidos. Toques cortos y esquivá tarde.')
   :T('Flick up to push the ball. Dodge sideways when a ring turns yellow.','Deslizá hacia arriba para avanzar. Al costado cuando un anillo se pone amarillo.') },
 cue(rt){ const d=this.next(); if(!d)return T('All clear, flick up to the line!','¡Libre! Deslizá hasta la línea');
   if(d.st==='tell')return d.lock-rt.t<SHOW&&!d.fake?T('Now! Flick sideways','¡Ahora! Al costado'):T('Hold it… wait for the ring','Aguantá… esperá el anillo');

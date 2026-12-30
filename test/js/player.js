@@ -125,21 +125,27 @@ function create(d, role, age=17) {
 }
 
 // ---- growth ----
-const DRILL={run:['run drill','desmarque'],control:['control drill','control'],finish:['finishing drill','definición'],header:['heading drill','cabezazo'],pass:['through ball drill','pase filtrado'],rondo:['rondo','rondo'],dribble:['dribbling drill','gambeta'],cross:['crossing drill','centros'],tackle:['tackling drill','quite'],intercept:['interception drill','anticipo'],saves:['saves drill','atajadas'],claim:['high balls drill','salidas'],block:['blocking drill','bloqueo'],mark:['marking drill','marca']};
+const DRILL={run:['run drill','desmarque'],control:['control drill','control'],finish:['finishing drill','definición'],header:['heading drill','cabezazo'],pass:['through ball drill','pase filtrado'],rondo:['short pass','pase corto'],dribble:['dribbling drill','gambeta'],cross:['crossing drill','centros'],tackle:['tackling drill','quite'],intercept:['interception drill','anticipo'],saves:['saves drill','atajadas'],claim:['high balls drill','salidas'],block:['blocking drill','bloqueo'],mark:['marking drill','marca']};
 const PARTIAL=.4, GAIN=1, FADE=.08, SKIP=.4, PHYSICAL={pace:1,stamina:1,strength:1};
 // Some roles' drills cover more of their overall than others. Even that out so every role grows at the same speed.
 const pace=Object.fromEntries(Object.entries(ROLES).map(([id,R]) => { const cover=d=>(TRAINS[d]||[]).reduce((s,k,i)=>s+(R.w[k]||0)*(i?PARTIAL:1),0); return [id,.7/(cover(R.core[0])+cover(R.core[1])+R.alt.reduce((s,d)=>s+cover(d),0)/R.alt.length)] }));
+// The same for a whole day of situations: measured (dev/day-growth.html) to give what three a day, three times each, used to give.
+const DAY={GK:3.6,CB:3.7,FB:4,MF:4.3,WG:4.8,ST:4.8};
 const youth=age=>clamp(1.15-(age-17)*.045,.4,1.15);
 
-// train {drill:0-100}; drills: today's three (so skipped ones are known); report {min,rating} or null
-function grow({attrs,caps,age,role,train={},report,drills}) {
+// train {drill:0-100}; drills: today's list (so skipped ones are known); report {min,rating} or null
+// day: the list is a whole day (Sim.drillsToday). Many situations a day move each skill less, so that a day is worth what it always was,
+// and one he did not get to costs nothing. Only a day without any makes him rusty.
+function grow({attrs,caps,age,role,train={},report,drills,day}) {
   const a={...attrs}, parts=[], R=ROLES[role], y=youth(age);
   const list=drills||[...R.core,R.alt.find(d=>train[d]!=null)||R.alt[0]];
   const put=(skill,delta,why,extra)=>{ const to=clamp(a[skill]+delta,20,99), d=to-a[skill]; a[skill]=to; if(Math.abs(d)>=.005)parts.push({skill,delta:d,why,...extra}) };
   // three drills that hardly touch what the role needs would mean standing still, and three perfect ones racing ahead: even most of it out
   const cover=list.reduce((s,d)=>s+(TRAINS[d]||[]).reduce((t,k,i)=>t+(R.w[k]||0)*(i?PARTIAL:1),0),0), speed=drills?clamp(.7/(cover||.01),.8,1.6):pace[role];
+  const part=day?DAY[role]/list.length:1, idle=list.every(d=>train[d]==null);
   for (const d of list) (TRAINS[d]||[]).forEach((k,i) => {
-    const t=train[d], share=i?PARTIAL:1, name=T(...(DRILL[d]||[d,d]));
+    if (day&&train[d]==null&&!idle) return;
+    const t=train[d], share=(i?PARTIAL:1)*part, name=T(...(DRILL[d]||[d,d]));
     // rust slows down as there is less left to lose
     if (t==null) return put(k,-SKIP*share*clamp((attrs[k]-35)/25,0,1),T(name+' skipped','sin hacer: '+name),{cause:'skip',drill:d});
     const top=caps[k]+5*clamp((t-88)/12,0,1);          // only brilliant sessions reach past the ceiling

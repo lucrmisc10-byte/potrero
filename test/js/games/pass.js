@@ -14,7 +14,7 @@ Drills.pass={ late:true, reps:3, info:{ name:()=>T('Through ball','Pase filtrado
     T('A faster swipe is a firmer pass. Too soft and it falls behind, too hard and it runs away.','Más rápido sale más fuerte. Muy suave y se le queda atrás, muy fuerte y no la controla.')],
   icon:'<circle cx="8" cy="33" r="3.5" fill="#fff"/><path d="M11 29 28 10m0 8v-8h-8"/><circle cx="10" cy="17" r="4"/><circle cx="29" cy="27" r="4"/>' },
 
-ready(rt){ return rt.sit===1&&!rt.i?T('From the touchline. Find the gap, inside.','Desde la raya. Buscá el hueco hacia adentro.'):rt.sit===2&&!rt.i?T('Counter! Two defenders, one runner, little time.','¡Contra! Dos defensores, uno que pica, poco tiempo.'):this.decoy?T('Two runners. Pass to the one with a raised arm.','Pican dos. Dásela al que levanta el brazo.')
+ready(rt){ return rt.sit===1&&rt.first?T('From the touchline. Find the gap, inside.','Desde la raya. Buscá el hueco hacia adentro.'):rt.sit===2&&rt.first?T('Counter! Two defenders, one runner, little time.','¡Contra! Dos defensores, uno que pica, poco tiempo.'):this.decoy?T('Two runners. Pass to the one with a raised arm.','Pican dos. Dásela al que levanta el brazo.')
   :rt.i===2?T('The gap is closing. Do not wait too long.','El hueco se cierra. No esperes de más.')
   :rt.i===1?T('No marker now. Judge how far ahead to play it.','Ahora sin marca. Calculá cuánto adelantarla.')
   :T('Swipe from the ball to the yellow spot ahead of your runner.','Deslizá desde la pelota al punto amarillo delante de tu compañero.') },

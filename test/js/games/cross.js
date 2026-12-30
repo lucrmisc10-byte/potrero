@@ -14,7 +14,7 @@ Drills.cross={ late:true, reps:3, info:{ name:()=>T('Cross','Centro'), short:()=
 
 ready(rt){ return rt.sit===1?T('Fast break! The striker is flying, cross it early.','¡Contra! El nueve va volando, tirala rápido.'):this.side!==this.strong&&!this.turn?T('Other wing now. Your strong foot curls it in towards the goal.','Ahora la otra banda. Tu pie hábil la cierra hacia el arco.')
   :this.turn?T('The striker will change direction. Wait for the turn, then cross.','Va a cambiar el pique. Esperá el cambio y tirá el centro.')
-  :rt.i?T('Curve it round the defender, ahead of your runner.','Curvala por al lado del defensor, delante de tu compañero.')
+  :!rt.first?T('Curve it round the defender, ahead of your runner.','Curvala por al lado del defensor, delante de tu compañero.')
   :T('Draw a curve from the ball to where your runner is going.','Dibujá una curva de la pelota a donde va tu compañero.') },
 cue(rt){ return this.shot?'':this.path?T('Curve round the defender, lift at the yellow spot','Curvá y soltá en el punto amarillo'):T('Finger on the ball','Dedo en la pelota') },
 bot(rt){ if(this.shot)return; const DUR=.2;

@@ -60,14 +60,17 @@ const faster=(id,level=0)=>1+(Drills[id]?.quick??.45)*U.clamp(level,0,1);
 // sit: 0-2, which of the three situations of this skill.
 // demo: the bot plays 2 attempts with a ghost finger, no score kept.  try: slow, prompted, repeats until 50+ (at most 4).  real: 3-2-1, then scored.
 // practice: like the real one, at full speed, but nobody counts: no points on the screen and none given back.
+// step: 0-4, how tricky, for a real one that is a single attempt. row: {scores:[number|null], at}: the whole day, shown on top.
+// title: [skill, situation] on the screen during the countdown. wait: seconds of countdown. onQuit gets 'ready', 'live' or 'after'.
 function play(id,opt) {
   const mode=opt.mode||'real', full=mode==='real'||mode==='practice', cv=document.getElementById('cv'), stage=document.getElementById('stage'), c=cv.getContext('2d'), g=Object.create(Drills[id]);
   // three scored attempts, from plain to tricky: drills know five steps of difficulty, rt.i is the step
   const STEP=[0,1+Math.round(Math.random()),3+Math.round(Math.random())]; let done=0;
-  const reps=mode==='demo'?2:mode==='try'?4:g.reps, pace=full?faster(id,opt.level):mode==='demo'?.62:.6;
+  const one=mode==='real'&&opt.step!=null; if(one)STEP[0]=opt.step;
+  const reps=mode==='demo'?2:mode==='try'?4:one?1:g.reps, pace=full?faster(id,opt.level):mode==='demo'?.62:.6;
   stage.hidden=false; Sound.on();
   let raf, last=0, state='ready', wait=0, shake=0, bits=[], pop=null, dead=false, V={}, clock=0, ghost={x:180,y:500,d:false,a:0,trail:[]}, tick=0;
-  rt={W,H,g,mode:mode==='practice'?'real':mode,sit:opt.sit||0,level:full?(opt.level||0):0,foot:opt.foot||'R',kit:opt.kit,rival:opt.rival,scores:[],i:0,t:0,Sound,Draw,get state(){return state},
+  rt={W,H,g,mode:mode==='practice'?'real':mode,sit:opt.sit||0,level:full?(opt.level||0):0,foot:opt.foot||'R',kit:opt.kit,rival:opt.rival,scores:[],i:one?opt.step:0,first:true,t:0,Sound,Draw,get state(){return state},
     rand:(a,b)=>a+Math.random()*(b-a), clamp:U.clamp,
     // bend towards the natural side of the strong foot is full, the outside of the boot gives less. dir<0 bends left
     bend:dir=>(rt.foot==='R')===(dir<0)?1:.65,
@@ -91,15 +94,15 @@ function play(id,opt) {
   for(const k in on)cv.addEventListener(k,on[k]); addEventListener('resize',fit);
   const quit=document.getElementById('quit');
   const stop=()=>{ dead=true;cancelAnimationFrame(raf);for(const k in on)cv.removeEventListener(k,on[k]);removeEventListener('resize',fit);stage.hidden=true;quit.onclick=null };
-  quit.onclick=()=>{ stop(); opt.onQuit?.() }; quit.textContent=mode==='demo'?T('Skip','Saltar'):'×'; quit.setAttribute('aria-label',T('Leave','Salir'));
-  const begin=()=>{ rt.t=0; g.start(rt,full?rt.i:0); state='ready'; ghost.d=false; ghost.trail=[]; wait=full?(rt.i?.9:3):mode==='try'?(rt.i?1.2:2.4):1.2; tick=Math.ceil(wait) };
+  quit.onclick=()=>{ stop(); opt.onQuit?.(state) }; quit.textContent=mode==='demo'?T('Skip','Saltar'):'×'; quit.setAttribute('aria-label',T('Leave','Salir'));
+  const begin=()=>{ rt.t=0; rt.first=!done; g.start(rt,full?rt.i:0); state='ready'; ghost.d=false; ghost.trail=[]; wait=full?(done?.9:opt.wait||3):mode==='try'?(rt.i?1.2:2.4):1.2; tick=Math.ceil(wait) };
   const finish=()=>{ const s=[...rt.scores],a=Math.round(U.avg(s)); stop(); opt.onDone?.(a,s) };
   const banner=(s,y,size,bg='rgba(14,42,61,.88)',fg='#fff')=>{ if(!s)return; let words=s.split(' '),lines=[''],f=`800 ${size}px "Big Shoulders Display",Impact,sans-serif`; c.font=f; for(const w of words){const l=lines.at(-1);if(l&&c.measureText(l+' '+w).width>300)lines.push(w);else lines[lines.length-1]=l?l+' '+w:w} const h=lines.length*size*1.12+18,w=Math.max(...lines.map(l=>c.measureText(l).width))+32; c.fillStyle=bg;c.beginPath();c.roundRect(W/2-w/2,y-h/2,w,h,12);c.fill();c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';lines.forEach((l,i)=>c.fillText(l,W/2,y-h/2+9+size*1.12*(i+.5)+1)) };
   const hand=()=>{ const d=ghost.d; ghost.a+=((d?1:.55)-ghost.a)*.3; if(ghost.trail.length>1){c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=9;c.lineCap=c.lineJoin='round';c.beginPath();ghost.trail.slice(-24).forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke()}
     c.save();c.globalAlpha=ghost.a;c.translate(ghost.x,ghost.y);if(d){c.strokeStyle='#fff';c.lineWidth=4;c.beginPath();c.arc(0,0,24,0,7);c.stroke()} c.scale(d?.92:1.05,d?.92:1.05);c.fillStyle='#fff';c.strokeStyle='#0e2a3d';c.lineWidth=2.5;c.beginPath();c.moveTo(-7,2);c.arc(0,0,7.5,Math.PI,0);c.lineTo(8,24);c.lineTo(22,30);c.quadraticCurveTo(28,33,26,42);c.lineTo(22,62);c.lineTo(-6,62);c.lineTo(-20,42);c.quadraticCurveTo(-23,34,-15,34);c.lineTo(-7,40);c.closePath();c.fill();c.stroke();c.restore() };
   function frame(now) {
     if(dead)return; const real=Math.min(.034,(now-last)/1000||0), dt=real*pace; last=now; clock+=dt;
-    if(state==='ready'){ wait-=real; if(full&&!rt.i&&wait<tick-1&&wait>0){tick--;Sound.tone(440,.08,'triangle',.12)} if(wait<=0){state='live'; Sound.whistle(); if(g.hold&&pid!==null)g.down(rt,held)} }
+    if(state==='ready'){ wait-=real; if(full&&!done&&wait<tick-1&&wait>0){tick--;Sound.tone(440,.08,'triangle',.12)} if(wait<=0){state='live'; Sound.whistle(); if(g.hold&&pid!==null)g.down(rt,held)} }
     else if(state==='live'){ rt.t+=dt; if(!human)g.bot(rt); if(state==='live')g.update(rt,dt) }
     else if(state==='after'){ wait-=real; pop.t+=real; g.after?.(rt,dt); if(wait<=0){ const good=rt.scores.at(-1)>=50; done++; rt.i=full?STEP[done]??done:done; pop=null; if(done>=reps||(mode==='try'&&good)){ finish(); return } begin() } }
     c.setTransform(V.d*V.k,0,0,V.d*V.k,V.d*V.ox,V.d*V.oy); if(shake>0){shake=Math.max(0,shake-real*22);c.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake)}
@@ -109,10 +112,11 @@ function play(id,opt) {
     bits=bits.filter(b=>(b.l-=real*.9)>0); for(const b of bits){b.x+=b.vx*real;b.y+=b.vy*real;b.vy+=520*real;b.a+=real*8;c.save();c.translate(b.x,b.y);c.rotate(b.a);c.fillStyle=b.c;c.fillRect(-4,-2.5,8,5);c.restore()}
     const top=V.y0+30, pill=(s,x,bg,fg)=>{ c.font='900 19px "Big Shoulders Display",Impact,sans-serif'; const w=c.measureText(s).width+24; c.fillStyle=bg;c.beginPath();c.roundRect(x-w/2,top-15,w,30,8);c.fill();c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(s,x,top+1) };
     if(mode==='practice')pill(T('Practice','Práctica'),V.x1-52,'#7cc3ee','#0e2a3d');
+    else if(mode==='real'&&opt.row){ const l=opt.row.scores, w=Math.min(42,(V.x1-V.x0-104)/l.length), x0=V.x0+76; l.forEach((s,i)=>{ if(i===opt.row.at&&rt.scores.length)s=rt.scores[0]; const x=x0+w*(i+.5); c.fillStyle=s==null?(i===opt.row.at?'#fff':'rgba(255,255,255,.5)'):s>=85?'#f6b40e':s>=50?'#7cc3ee':'#e4573d'; c.beginPath();c.roundRect(x-w/2+1.5,top-13,w-3,26,4);c.fill(); if(s!=null||i===opt.row.at){ c.fillStyle='#0e2a3d';c.font=`800 ${s===100&&w<24?12:w<24?14:17}px "Big Shoulders Display",Impact,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(s??'•',x,top+1) } }) }
     else if(mode==='real')for(let was=opt.prev||[],N=was.length+g.reps,at=was.length+done,i=0;i<N;i++){const x=W/2+18+(i-(N-1)/2)*42,s=i<was.length?was[i]:rt.scores[i-was.length];c.fillStyle=s==null?(i===at?'#fff':'rgba(255,255,255,.55)'):s>=85?'#f6b40e':s>=50?'#7cc3ee':'#e4573d';c.beginPath();c.roundRect(x-18,top-13,36,26,6);c.fill();if(s!=null||i===at){c.fillStyle='#0e2a3d';c.font='800 17px "Big Shoulders Display",Impact,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(s??'•',x,top+1)}}
     else { const s=mode==='demo'?T('Watch how it works','Mirá cómo se hace'):T('Your try, slow motion','Probá vos, cámara lenta'); c.font='900 19px "Big Shoulders Display",Impact,sans-serif'; const w=c.measureText(s).width+24; pill(s,Math.max(W/2+6,V.x0+(mode==='demo'?84:62)+w/2),'#f6b40e','#0e2a3d') }
     if(!full&&state==='live')banner(g.cue?.(rt)||'',92,25);
-    if(state==='ready'){ banner(g.ready?.(rt)||'',full?Math.max(66,top+50):150,full?21:23); if(!rt.i&&full)Draw.text(c,String(Math.max(1,Math.ceil(wait))),W/2,H*.7,96) ; else if(mode==='try'&&!rt.i)Draw.text(c,T('Get ready','Preparate'),W/2,H*.5,54) }
+    if(state==='ready'){ banner(g.ready?.(rt)||'',full?Math.max(66,top+50):150,full?21:23); if(!done&&full){ Draw.text(c,String(Math.max(1,Math.ceil(wait))),W/2,H*.7,96); if(opt.title){ Draw.text(c,opt.title[0],W/2,H*.36,22); Draw.text(c,opt.title[1],W/2,H*.36+38,40) } } else if(mode==='try'&&!rt.i)Draw.text(c,T('Get ready','Preparate'),W/2,H*.5,54) }
     if(!human&&state!=='after')hand();
     if(pop){ if(id==='finish'||id==='header'){pop.x=W/2;pop.y=H*.78} /* on the grass, not over the goal */ const e=Math.min(1,pop.t*7),z=1.4-.4*e; if(mode==='real')Draw.text(c,pop.pts,pop.x,pop.y-22,54*z,pop.pts>=85?'#f6b40e':pop.pts>=50?'#fff':'#ff8f78'); Draw.text(c,pop.label,W/2,pop.y+22,mode==='real'?25:34*z,mode==='practice'&&pop.pts>=50?'#ffd75e':'#fff'); if(mode==='try'&&pop.pts<50&&rt.i<reps-1)Draw.text(c,T('Again','Otra vez'),W/2,pop.y+58,22) }
     raf=requestAnimationFrame(frame);
