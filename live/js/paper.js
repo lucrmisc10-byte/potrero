@@ -25,8 +25,8 @@ function facts({S,night,label,games,was=null,first=[],bosses=[]}) {
       for(let i=0;i<s[k];i++){ let x=r()*sum, p=xi.find(p=>(x-=WHO[p.role])<0)||xi.at(-1); got.set(p,(got.get(p)||0)+1); goals.push([k,p.name,r.int(2,90),0,0]) }
       for(const p of xi)all.push({n:p.name,c,role:p.role,r:r1(clamp(6+r()*1.1+(got.get(p)||0)*.95+clamp(s[k]-s[1-k],-3,3)*.13+(s[1-k]||!BACK[p.role]?0:.45),4,9.6)),id:0}) });
     goals.sort((x,y)=>x[2]-y[2]); return {h:g.h,a:g.a,s:[...s],p:g.pens||0,f:g.friendly?1:0,g:goals} });
-  // the eleven of the matchday. When it is close, a real person gets in before a computer player
-  const xi=Object.keys(SHAPE).flatMap(q=>all.filter(p=>p.role===q).sort((a,b)=>b.r+(b.id&&b.r>=7?.7:0)-a.r-(a.id&&a.r>=7?.7:0)).slice(0,SHAPE[q]));
+  // the eleven of the matchday. A real person with a good night gets in before a computer player with a slightly better one
+  const xi=Object.keys(SHAPE).flatMap(q=>all.filter(p=>p.role===q).sort((a,b)=>b.r+(b.id&&b.r>=7?1.5:0)-a.r-(a.id&&a.r>=7?1.5:0)).slice(0,SHAPE[q]));
   const tab=label.phase==='league'?Sim.standings(S).map(q=>[q.id,q.pts,q.gf-q.gc,q.pj,was?was.indexOf(q.id)+1:0]):null;
   return {v:1,seed:hash(S.world,'paper'),night,label:{year:label.year,half:label.half,day:label.day,phase:label.phase,stage:label.stage},res,men:men.sort((a,b)=>(b.r||0)-(a.r||0)).slice(0,60),bosses,xi,tab,next:[]};
 }
