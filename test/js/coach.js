@@ -205,7 +205,7 @@ function fullTime(C,result) {
   const sway=()=>STYLES[now[0]].beats===now[1]?1:STYLES[now[1]].beats===now[0]?-1:0; for(const e of [...turns,{min:90}]){ upper+=sway()*(e.min-from)/90; from=e.min; if(e.style)now[e.mine?0:1]=e.style }
   const report={home,away,score:[x,y],pens,won,drawn:us===them&&!pens,label:lab,rows,opp,style,foe,usual,shape:mine.shape,edge:upper>.2?1:upper<-.2?-1:0,turns,suits:suits(C,style),shots:result.shots,xg:result.xg,poss:result.poss,pos:null,goal:C.goal};
   C.live=null; if (C.shared) return report;
-  C.paper=window.Paper?Paper.facts({S:C,night:c.games,label:lab,games,was,bosses:[{id:'me',n:C.name,c:C.club}]}):null;
+  C.paper=window.Paper?Paper.facts({S:C,night:c.games,label:lab,games,was,bosses:[{id:'me',n:C.name,c:C.club}],prev:C.paper}):null;
   if (C.phase==='league') { C.day++; report.pos=standings(C).findIndex(q=>q.id===C.club)+1;
     if (C.day>=MATCHDAYS) { const top=standings(C).slice(0,16).map(q=>q.id); C.seed=Object.fromEntries(top.map((id,k)=>[id,k+1])); C.bracket=[1,16,8,9,4,13,5,12,2,15,7,10,3,14,6,11].map(n=>top[n-1]); C.stage=0; if(top.includes(C.club))C.phase='playoff'; else over(C,r) }
   } else { C.stage++; if(!C.bracket.includes(C.club)||C.bracket.length===1)over(C,r) }

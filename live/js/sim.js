@@ -315,7 +315,7 @@ function fullTime(S,result) {
 
   // move the season on
   if (S.shared) return report;
-  S.paper=window.Paper?Paper.facts({S,night:(S.year-2027)*38+S.half*19+day+1,label:lab,games,was,first:c.apps===1&&me?[ME]:[]}):null;
+  S.paper=window.Paper?Paper.facts({S,night:(S.year-2027)*38+S.half*19+day+1,label:lab,games,was,first:c.apps===1&&me?[ME]:[],prev:S.paper}):null;
   if (S.phase==='league') { S.day++;
     if (S.day>=MATCHDAYS) { const top=standings(S).slice(0,16).map(q=>q.id); S.seed=Object.fromEntries(top.map((id,i)=>[id,i+1]));
       S.bracket=[1,16,8,9,4,13,5,12,2,15,7,10,3,14,6,11].map(n=>top[n-1]); S.stage=0;
