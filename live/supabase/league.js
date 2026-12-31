@@ -7,6 +7,7 @@ import '../js/squads.js';
 import '../js/sim.js';
 import '../js/match.js';
 import '../js/coach.js';
+import '../js/paper.js';
 import '../js/server.js';
 
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Max-Age':'86400'};

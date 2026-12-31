@@ -48,6 +48,7 @@ function cover() {
   if(!s){ nav().hidden=true; v.innerHTML=`<div class="pad stack lv-wait"><h1>Potrero</h1><p>${note||T('Entering the league…','Entrando a la liga…')}</p>${note?`<button type="button" class="go" id="rt">${T('Try again','Probar de nuevo')}</button>`:''}</div>`; const b=$('#rt'); if(b)b.onclick=()=>{ note=''; Game.render(); enter() }; return true }
   if(s.match&&done!==s.match.id){ watch(); return true }
   if(s.W.state==='live'&&(done||Game.S||Game.K?.C?.club)&&s.match){ waiting(); return true }
+  if(reading){ paper(); return true }
   if(s.me.report){ report(); return true }
   return false;
 }
@@ -66,7 +67,7 @@ async function enter() { const r=await call('state'); if(r.error){ note=tell(r.e
 // ---------- nine o'clock ----------
 const simNow=()=>(now()-s.match.ko-DELAY)/1000*Server_RATE, Server_RATE=3;
 function watch() {
-  const M=s.match; if(watching?.id===M.id)return; watching?.view.close(); nav().hidden=true; const v=view(); v.innerHTML=''; v.classList.add('full'); v.scrollTop=0;
+  const M=s.match; reading=0; if(watching?.id===M.id)return; watching?.view.close(); nav().hidden=true; const v=view(); v.innerHTML=''; v.classList.add('full'); v.scrollTop=0;
   const me=s.me.kind==='player'?'f-'+s.me.uid:null, side=M.t, all=[M.setup.home,M.setup.away].flatMap(t=>[...t.players,...t.bench]), by=new Map(all.map(p=>[p.id,p])), at=simNow(), log=M.log||[]; seenN=Math.max(0,...log.map(q=>q.n||0));
   const h=MatchView.open({el:v,setup:M.setup,log,me,benched:me?!M.start:false,startT:Math.max(0,Math.min(Match.LENGTH,at)),speeds:[1],live:{now:simNow,send:q=>call('order',{q}).then(r=>{ if(r.error)toast(tell(r.error)) })},
     coach:me?null:{side,place:(shape,ids)=>Coach.arrange(ids.map(id=>by.get(id)),shape).map(p=>p.id)},onDone(){ watching=null; done=M.id; v.classList.remove('full'); s.later?take(s.later):Game.render() }});
@@ -76,9 +77,14 @@ function watch() {
 function reopen() { const w=watching; watching=null; w.view.close(); watch() }
 function waiting() { nav().hidden=true; view().innerHTML=`<div class="pad stack lv-wait"><h1>${T('Full time','Final')}</h1><p>${T('The league is writing down the results of the night. A few seconds.','La liga está anotando los resultados de la noche. Unos segundos.')}</p></div>` }
 function report() {
-  nav().hidden=true; const r=s.me.report, v=view(), next=()=>{ s.me.report=null; act('seen') };
+  nav().hidden=true; const r=s.me.report, v=view(), next=()=>{ s.me.report=null; if(ready())readPaper(); act('seen') };
   if(r.kind==='player'){ v.classList.remove('full'); v.innerHTML=''; Screens.report(v,{S:Game.S,report:r.rep,friends:Group.friends().filter(f=>f.attrs),onNext:next}) } else Game.coachReport(r.rep,next); v.scrollTop=0;
 }
+
+// the newspaper: after your own report, or whenever you like
+let reading=0; const ready=()=>!!window.Paper&&Paper.ready(s?.W.last?.paper);
+function readPaper() { if(!ready())return Game.render(); reading=s.W.last.night; view().innerHTML=''; paper() }
+function paper() { const v=view(); if(v.querySelector('.pp'))return; if(!ready()){ reading=0; return Game.render() } nav().hidden=true; v.classList.remove('full'); Paper.open(v,{N:s.W.last.paper,me:s.me.uid,onNext(){ reading=0; Game.render(); v.scrollTop=0 }}) }
 
 // once a second: is it time for something?
 async function beat() {
@@ -99,8 +105,8 @@ function league(el) {
   <div class="seg" role="group">${[['form',T('Form','Momento')],['all',T('All time','Histórico')]].map(([k,n])=>`<button type="button" data-b="${k}" aria-pressed="${k===by}">${n}</button>`).join('')}</div>
   <div class="ranks">${pl.map((r,i)=>{ const v=S?.versus?.[r.id], x=rel(r); return row(r,i,by==='form'?(r.form.length?dec(r.score):'–'):r.score,by==='form'?r.fgoals+' '+T('goals','goles'):r.titles+' '+T('titles','títulos'),`${r.role?T(...ROLES[r.role].name)+', ':''}${club(r.club)}${x?`<br>${x}`:''}${v?`<br>${T(`Duels: you ${v.w}, ${esc(r.name)} ${v.l}`,`Duelos: vos ${v.w}, ${esc(r.name)} ${v.l}`)}`:''}`) }).join('')||`<p class="note">${T('No players yet.','Todavía no hay jugadores.')}</p>`}</div>
   ${co.length?`<h2>${T('Coaches','Técnicos')}</h2><div class="ranks">${co.map((r,i)=>row(r,i,r.rating,T('rating','puntaje'),`${club(r.club)}<br>${T(`${r.wins} wins in ${r.games}`,`${r.wins} ganados de ${r.games}`)}`)).join('')}</div>`:''}
-  ${s.W.last?nightBox():''}<h2>${T('Bring your friends','Sumá a tus amigos')}</h2><p>${T('Send them this page. They sign up and are in the same league tonight.','Mandales esta página. Se crean una cuenta y esta noche ya están en la misma liga.')}</p><button type="button" class="plain" id="sh">${T('Copy the link','Copiar el link')}</button></div>`;
-  $('#fb',el).onclick=letter; $$('[data-b]',el).forEach(b=>b.onclick=()=>{ league.by=b.dataset.b; const y=el.scrollTop; league(el); el.scrollTop=y });
+  ${s.W.last?(ready()?Paper.card(s.W.last.paper):'')+nightBox():''}<h2>${T('Bring your friends','Sumá a tus amigos')}</h2><p>${T('Send them this page. They sign up and are in the same league tonight.','Mandales esta página. Se crean una cuenta y esta noche ya están en la misma liga.')}</p><button type="button" class="plain" id="sh">${T('Copy the link','Copiar el link')}</button></div>`;
+  $('#fb',el).onclick=letter; if($('#pp',el))$("#pp",el).onclick=readPaper; $$('[data-b]',el).forEach(b=>b.onclick=()=>{ league.by=b.dataset.b; const y=el.scrollTop; league(el); el.scrollTop=y });
   $('#sh').onclick=async()=>{ const u=location.origin+location.pathname; try{ if(navigator.share&&/Mobi/.test(navigator.userAgent))await navigator.share({title:'Potrero',url:u}); else { await navigator.clipboard.writeText(u); toast(T('Link copied.','Link copiado.')) } }catch(e){ if(e.name!=='AbortError')toast(u) } };
 }
 // ---------- the letterbox: what people would change, and what is broken ----------
@@ -129,7 +135,7 @@ function wrap() { const C0={...Coach}; for(const op of ['sell','renew','release'
   for(const op of ['take','start'])Coach[op]=(C,...args)=>{ flush(C,[{op,args}],true); return false } }
 function flush(C,more=[],loud=false) { const l=[...ops,...more]; ops=[]; if(C.club&&!loud)l.push({op:'set',args:[{shape:C.shape,style:C.style,xi:C.xi}]}); if(l.length)act('desk',{ops:l},!loud) }
 
-window.LIVE={cover,act,league,letter,letterButton,flush,toast,get state(){return s},now,get kept(){return kept},keep(o){ Object.assign(kept,o); write(KEEP,kept) },
+window.LIVE={cover,act,league,read:readPaper,news:()=>s?.W.last?.paper,letter,letterButton,flush,toast,get state(){return s},now,get kept(){return kept},keep(o){ Object.assign(kept,o); write(KEEP,kept) },
   boss(club){ const id=s?.W.coaches[club]; return id&&id!==s.me.uid?Group.rows.find(r=>r.id===id)||null:null },
   left(){ return s?Math.max(0,s.W.next-now()):0 }, start(){ wrap(); Game.render(); if(NET.session)enter() },
   leave(){ watching?.view.close(); watching=null; NET.leave(); s=null; done=null; form='old'; note=''; Game.put(null) }, watching:()=>watching, beat};

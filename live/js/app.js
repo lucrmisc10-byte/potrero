@@ -91,7 +91,7 @@ function choose() {
   <div class="note stack"><h2>${T('Coach','Técnico')}</h2><p>${esc(C.name)}${C.club?', '+esc(CLUB[C.club].name):''}. ${T('Rating','Puntaje')} ${C.rating}, ${C.career.games} ${T('matches','partidos')}, ${C.career.titles.length} ${T('titles','títulos')}.</p><button type="button" class="go" id="kc">${T('Keep coaching','Seguir dirigiendo')}</button></div></div>`;
   twice($('#kp'),T('Tap again. The coach’s career ends.','Tocá de nuevo. Termina la de técnico.'),quitCoach); twice($('#kc'),T('Tap again. The player retires.','Tocá de nuevo. El jugador se retira.'),()=>{ C.played=hangUp(); mode='coach'; save(); render(); top_() });
 }
-const desk={get view(){return view},get nav(){return nav},get store(){return K},hire,quit(){CoachUI.stop();quitCoach()},get group(){return Group},get me(){return S},live:LIVE,clock:T0,save(){ LIVE?LIVE.flush(K.C):save() },quiet(){local()},lang(){setLang()},leave(){CoachUI.stop();setMode('player')},tableHTML,stage:i=>STAGE()[i],mute(m){meta.muted=m;save()}};
+const desk={paper:()=>paperCard(),paperOn:()=>paperOn(),read:go=>read(go),get view(){return view},get nav(){return nav},get store(){return K},hire,quit(){CoachUI.stop();quitCoach()},get group(){return Group},get me(){return S},live:LIVE,clock:T0,save(){ LIVE?LIVE.flush(K.C):save() },quiet(){local()},lang(){setLang()},leave(){CoachUI.stop();setMode('player')},tableHTML,stage:i=>STAGE()[i],mute(m){meta.muted=m;save()}};
 
 function onboarding() {
   if(LIVE){ const P=LIVE.state.me, day=()=>new Date(LIVE.now()-108e5).toISOString().slice(0,10), draw=n=>Player.draw(U.rng(U.hash(P.uid,'body',n))); let n=P.draft?.n||0;
@@ -123,7 +123,7 @@ function today() {
   view.innerHTML=`<div class="hero short">${S.phase==='playoff'&&S.stage>1&&!amist?Art.photo('cup'):Art.home(h)}<div class="top"><span>${half(S.half)} ${S.year}<br>${when}<br>${S.age} ${T('years old','años')}</span></div>${Art.card(S.club,S.name,S.num,esc(CLUB[S.club].name),S.body)}</div>
   <div class="fix">${crest(opp)}<div><h2>${esc(CLUB[opp].name)}</h2><p>${S.phase==='playoff'&&S.stage>1&&!amist?T('Neutral ground','Cancha neutral'):h===S.club?T('At home','De local'):T('Away','De visitante')}</p></div><div class="r"><span class="num" id="cd">${T0()}</span><p>${T('to 21:00, Buenos Aires','para las 21, Buenos Aires')}</p></div></div>
   ${foes.length||pals.length?`<div class="duel">${foes.length?`<b>${T('Against ','Contra ')}${ready(foes)}.</b> `:''}${pals.length?`${T('On your side: ','De tu lado: ')}${ready(pals)}.`:''}</div>`:''}
-  <div class="pad stack"><button class="pick ${sel.start?'in':'out'}" id="pk" type="button"><b>${esc(sel.headline)}</b><span>${esc(sel.why||'')}</span></button>
+  <div class="pad stack">${paperCard()}<button class="pick ${sel.start?'in':'out'}" id="pk" type="button"><b>${esc(sel.headline)}</b><span>${esc(sel.why||'')}</span></button>
   <h2>${!left&&phys?T('All done. Ready for tonight.','Todo hecho. Listo para la noche.'):!left?T('All your situations are played','Ya jugaste todas tus situaciones'):done?T(`Your day: ${done} of ${all.length}`,`Tu día: ${done} de ${all.length}`):T(`Your day: ${all.length} situations`,`Tu día: ${all.length} situaciones`)}</h2>
   ${done?'':`<p>${T('One after the other, one attempt each. You can stop and go on later.','Una atrás de la otra, un intento cada una. Podés parar y seguir más tarde.')}</p>`}
   ${chance}${!left?physRow:''}
@@ -134,7 +134,7 @@ function today() {
   <details class="more"><summary>${T('How it counts tonight','Cómo cuenta esta noche')}</summary><p>${T('Each score is a card for tonight: your first shot uses your first finishing score, the second uses the second. After that, one of them at random. What you do not play uses your physical score, at three quarters, and without it 0 to 50 by luck. The short pass is different: its score is how many of your simple passes arrive. In the match your level and the situation are added to the card, so a total can go over 100.','Cada puntaje es una carta para esta noche: tu primer remate usa tu primer puntaje de definición, el segundo usa el segundo. Después, uno de los dos al azar. Lo que no juegues usa tu puntaje físico, a tres cuartos y, sin él, es 0 a 50 al azar. El pase corto es distinto: su puntaje es cuántos de tus pases simples llegan. En el partido, a la carta se le suman tu nivel y la situación, por eso un total puede pasar de 100.')}</p></details>
   <p class="sub">${LIVE?T('The match starts at 21:00, Buenos Aires time, for everybody at once. Be here to give instructions. If you are not, your player plays anyway.','El partido empieza a las 21, hora de Buenos Aires, para todos a la vez. Si estás, le das instrucciones. Si no, tu jugador juega igual.'):T('Prototype: the match does not wait for 21:00. It lasts about 10 minutes, or speed it up.','Prototipo: el partido no espera a las 21. Dura unos 10 minutos, o aceleralo.')}</p></div>
   <div class="next">${main?`<button class="go" id="${main[0]}">${main[1]}</button>`:`<p class="lv-ready">${T('All set. See you at 21:00.','Todo listo. Nos vemos a las 21.')}</p>`}</div>`;
-  const nx=$('#nx'), pd=$('#pd'), go=$('#go'); if(nx)nx.onclick=()=>brief('physical'); if(pd)pd.onclick=nextOne;
+  paperOn(); const nx=$('#nx'), pd=$('#pd'), go=$('#go'); if(nx)nx.onclick=()=>brief('physical'); if(pd)pd.onclick=nextOne;
   $$('[data-d]').forEach(b=>b.onclick=()=>{ const d=b.dataset.d, l=all.filter(s=>s.d===d), s=l.find(s=>s.score==null); s?brief(d,s):l.length?played(d):brief(d) }); $('#pk').onclick=()=>{tab='squad';render();top_()};
   if(go)go.onclick=()=>{ const o=stored(); if(o&&far(o.S,o.past)>far(S,past)+1e-6&&adopt(o,o.t))return; Sim.kickoff(S,mates()); S.live.startedAt=Date.now(); S.live.log=S.live.log||[]; save(); matchDay(false) };
 }
@@ -206,6 +206,11 @@ function brief(d,s,chain,now,drill) {
   const pr=$('#pr'); if(pr)pr.onclick=practice; $('#s').onclick=seen?real:gate; $('#l').onclick=learn; $('#b').onclick=back;
 }
 
+// ---------- the newspaper of the last matchday ----------
+const news=()=>LIVE?LIVE.news():(mode==='coach'?K?.C:S)?.paper;
+function read(go) { const N=news(); if(LIVE)return LIVE.read(); if(!window.Paper||!Paper.ready(N))return go(); busy=true; nav.hidden=true; Paper.open(view,{N,me:'me',onNext(){ busy=false; go() }}); top_() }
+const paperCard=()=>window.Paper?Paper.card(news()):'', paperOn=()=>{ const b=$('#pp'); if(b)b.onclick=()=>read(()=>{ busy=false; render(); top_() }) };
+
 // ---------- match ----------
 function matchDay(resumed) {
   busy=true; nav.hidden=true; const L=S.live, me=L.me||L.setup.home.players.concat(L.setup.home.bench,L.setup.away.players,L.setup.away.bench).find(p=>p.human)?.id;
@@ -217,7 +222,7 @@ function matchDay(resumed) {
   closeMatch=MatchView.open({ el:view, setup:L.setup, log:L.log||[], me, benched, startT, speeds:[1,2,4,'skip'],
     onOrder(e){ L.log.push(e); L.seen=Math.max(L.seen||0,e.t||0); save() },
     onDone(result){ closeMatch=null; view.classList.remove('full'); const report=Sim.fullTime(S,result); S.live=null; save(); view.innerHTML='';
-      Screens.report(view,{S,report,friends:mates(),onNext(){busy=false;tab='today';render();top_()}}); top_() } });
+      Screens.report(view,{S,report,friends:mates(),onNext(){ read(()=>{busy=false;tab='today';render();top_()}) }}); top_() } });
 }
 
 const mark=()=>{ const t=closeMatch?.peek?.().m?.t; if(S?.live&&t>(S.live.seen||0)+1){ S.live.seen=Math.floor(t*10)/10; local() } };

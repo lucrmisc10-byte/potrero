@@ -195,18 +195,21 @@ function fullTime(C,result) {
   for (const p of alive(C)) { if(p.real)p.stats=zero(); const s=P[p.id], t=trained(C,p.id), min=s?.min||0, was=p.ovr; if(min>0){ p.stats.apps++; p.stats.goals+=s.goals||0; p.stats.assists+=s.assists||0; p.stats.sum=r1(p.stats.sum+s.rating); p.last=[s.rating,...p.last].slice(0,5) }
     if(min>0)rows.push({id:p.id,name:p.name,role:p.role,arrow:arrow(t),rating:s.rating,min,goals:s.goals||0,assists:s.assists||0,on:!xi.has(p.id)}); if(!p.real)grow(p,t,min); if(min>0)rows.at(-1).up=p.ovr-was }
   rows.sort((a,b)=>b.rating-a.rating);
+  const games=[{h:home,a:away,score:[x,y],pens,setup,result}], was=!C.shared&&C.phase==='league'&&C.day&&window.Paper?Paper.order(C.table):null;
   if (C.shared) {}
-  else if (C.phase==='league') { for (const [a,b] of C.fixture[C.half*MATCHDAYS+C.day]) book(C.table,a,b,...(a===home&&b===away?[x,y]:quick(C,a,b,r,CLEAR))) }
-  else { const next=[]; for (let k=0;k<C.bracket.length;k+=2) { const p=C.bracket[k],q=C.bracket[k+1]; if(p===C.club||q===C.club)next.push(won?C.club:opp); else { const [g1,g2]=quick(C,p,q,r,CLEAR); next.push(g1>g2||(g1===g2&&r()<.5)?p:q) } } C.bracket=next }
+  else if (C.phase==='league') { for (const [a,b] of C.fixture[C.half*MATCHDAYS+C.day]) { const own=a===home&&b===away, sc=own?[x,y]:quick(C,a,b,r,CLEAR); if(!own)games.push({h:a,a:b,score:sc}); book(C.table,a,b,...sc) } }
+  else { const next=[]; for (let k=0;k<C.bracket.length;k+=2) { const p=C.bracket[k],q=C.bracket[k+1]; if(p===C.club||q===C.club)next.push(won?C.club:opp); else { const [g1,g2]=quick(C,p,q,r,CLEAR), up=g1>g2||(g1===g2&&r()<.5); next.push(up?p:q); games.push({h:p,a:q,score:[g1,g2],pens:g1===g2?up?[4,3]:[3,4]:null}) } } C.bracket=next }
   const c=C.career; c.games++; if(won)c.wins++; else if(us===them)c.draws++; C.run[us>them?'w':us<them?'l':'d']++;
   // which style had the upper hand, minute by minute: either side may have changed during the match
   const now=[mine.style,theirs.style], turns=(result.events||[]).filter(e=>e.type==='style').map(e=>({min:e.min,mine:e.team===i,style:e.style})), foe=theirs.style, style=mine.style; let upper=0,from=0;
   const sway=()=>STYLES[now[0]].beats===now[1]?1:STYLES[now[1]].beats===now[0]?-1:0; for(const e of [...turns,{min:90}]){ upper+=sway()*(e.min-from)/90; from=e.min; if(e.style)now[e.mine?0:1]=e.style }
   const report={home,away,score:[x,y],pens,won,drawn:us===them&&!pens,label:lab,rows,opp,style,foe,usual,shape:mine.shape,edge:upper>.2?1:upper<-.2?-1:0,turns,suits:suits(C,style),shots:result.shots,xg:result.xg,poss:result.poss,pos:null,goal:C.goal};
   C.live=null; if (C.shared) return report;
+  C.paper=window.Paper?Paper.facts({S:C,night:c.games,label:lab,games,was,bosses:[{id:'me',n:C.name,c:C.club}]}):null;
   if (C.phase==='league') { C.day++; report.pos=standings(C).findIndex(q=>q.id===C.club)+1;
     if (C.day>=MATCHDAYS) { const top=standings(C).slice(0,16).map(q=>q.id); C.seed=Object.fromEntries(top.map((id,k)=>[id,k+1])); C.bracket=[1,16,8,9,4,13,5,12,2,15,7,10,3,14,6,11].map(n=>top[n-1]); C.stage=0; if(top.includes(C.club))C.phase='playoff'; else over(C,r) }
   } else { C.stage++; if(!C.bracket.includes(C.club)||C.bracket.length===1)over(C,r) }
+  if(C.paper)C.paper.next=Paper.next(C);
   report.phase=C.phase; const nx=nextMatch(C); report.next=nx?{home:nx[0],away:nx[1]}:null; return report;
 }
 // The tournament is over: what the board thinks, my rating, and the next season's clubs, ages and contracts.

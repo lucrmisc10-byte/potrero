@@ -164,16 +164,22 @@ function settle(W,all,docs,now) {
     else { const C=bossOf(W,P,all); C.real=reals(W,all,true); C.live={setup:d.setup,log:[],label:L.label(C),usual:d.usual?.[1-at.t]||d.setup[at.t?'home':'away'].style}; const rep=Coach.fullTime(C,copy(d.result)); keepC(P,C); P.report={kind:'coach',night:W.night,rep} }
   }
   for(const d of docs)if(d.result)for(const p of [d.setup.home,d.setup.away].flatMap(t=>[...t.players,...t.bench])){ const s=d.result.players[p.id]; if(p.real||!s||!(s.min>0))continue; const m=W.mates[p.id]=W.mates[p.id]||{apps:0,goals:0,assists:0,sum:0}; m.apps++; m.goals+=s.goals||0; m.assists+=s.assists||0; m.sum=Math.round((m.sum+s.rating)*10)/10; if(s.min>=75)X.learnUsual(W,p.role,s.rating) }
-  const top=d=>d.pens?(d.pens[0]>d.pens[1]?d.h:d.a):d.score[0]>d.score[1]?d.h:d.a;
+  const top=d=>d.pens?(d.pens[0]>d.pens[1]?d.h:d.a):d.score[0]>d.score[1]?d.h:d.a, was=!ko&&W.day?Paper.order(W.table):null;
   W.last={night:W.night,label:L.label({...W,friendly:null}),scores:docs.map(d=>[d.h,d.a,...d.score,d.pens||0,d.friendly?1:0])};
-  if(!ko) { for(const d of docs)L.book(W.table,d.h,d.a,...d.score); W.day++;
+  if(!ko)for(const d of docs)L.book(W.table,d.h,d.a,...d.score);
+  W.last.paper=press(W,all,docs,W.night,was);
+  if(!ko) { W.day++;
     if(W.day>=DAYS){ const t=Sim.standings(W).slice(0,16).map(q=>q.id); W.seed=Object.fromEntries(t.map((id,i)=>[id,i+1])); W.bracket=[1,16,8,9,4,13,5,12,2,15,7,10,3,14,6,11].map(n=>t[n-1]); W.phase='playoff'; W.stage=0; W.reached={}; friendlies(W) } }
   else { W.stage++; const n=W.bracket.length/2; for(const c of W.bracket)W.reached[c]=W.stage; W.bracket=docs.slice(0,n).map(top); if(W.bracket.length===1)rollover(W,all); else friendlies(W) }
+  W.last.paper.next=Paper.next(W);
   for(const P of all)if(P.report?.night===W.night) { const rep=P.report.rep;
     if(P.kind==='player'){ const S=career(W,P), nx=Sim.nextMatch(S); rep.phase=S.phase; rep.title=S.phase!=='league'&&S.phase!=='playoff'&&!!S.summary?.mine; rep.next=nx?{home:nx[0],away:nx[1],label:L.label(S)}:null }
     else { rep.phase=P.C.step||W.phase; if(W.phase==='league'&&W.day)rep.pos=Sim.standings(W).findIndex(q=>q.id===P.C.club)+1 } }
   W.night++; W.state='open'; W.next=W.every?now+W.every:nextNight(now);
 }
+// what the newspaper needs to know about the night; the words are put together on each phone
+function press(W,all,docs,night,was) { return Paper.facts({S:W,night,label:W.last.label,games:docs,was,first:all.filter(P=>playing(P)&&P.S.career.apps===1).map(P=>P.uid),
+  bosses:coaching(all).filter(P=>docs.some(d=>d.setup&&d.info[P.uid])).map(P=>({id:P.uid,n:P.name,c:P.C.club}))}) }
 // The tournament is over. The next one starts tomorrow: until then people choose their club, and coaches run the market.
 function rollover(W,all) {
   const champ=W.bracket[0], drift={}; W.champions=[[W.half,W.year,champ],...W.champions].slice(0,60);
@@ -215,6 +221,9 @@ async function once(db,uid,action,a,now) {
       // one match per request: the server gives each request only a moment to think
       if(i>=0){ const d=l[i], r=run(d.setup,await db.orders(`m:${W.night}:${i}`),d.half,d.half?1/0:Match.LENGTH/2); if(r.half)d.half=r.half; else { d.result=r.result; delete d.half } put(`m:${W.night}:${i}`,l[i]); extra={again:true} }
       else { settle(W,all,l,now); everyone(); world(); docs.forEach((d,id)=>{ if(id.startsWith('m:'))dirty.add(id) }) } }
+    // a matchday from before there was a newspaper: its matches are still there until tonight
+    else if(W.last&&!W.last.paper&&W.phase==='league'&&W.last.label.phase==='league'&&W.last.night===W.night-1){ const l=load(await db.list(`m:${W.night-1}:`)).sort((x,y)=>x.id.split(':')[2]-y.id.split(':')[2]).map(d=>d.data);
+      if(l.length===W.last.scores.length&&W.day===1){ W.last.paper=press(W,all,l,W.night-1,null); W.last.paper.next=Paper.next(W); world() } }
   }
   else if(action==='sign'){ sign(W,all,P,a); mine(); world() }
   else if(action==='hire'){ shut(); hire(W,all,P,a); mine() }

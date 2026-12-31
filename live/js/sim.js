@@ -280,11 +280,12 @@ function fullTime(S,result) {
     const m=S.mates[p.id]=S.mates[p.id]||{apps:0,goals:0,assists:0,sum:0}; m.apps++; m.goals+=s.goals||0; m.assists+=s.assists||0; m.sum=Math.round((m.sum+s.rating)*10)/10 }
   let best=null; for (const p of [setup.home,setup.away].flatMap(t=>[...t.players,...t.bench].map(q=>({...q,club:t.club})))) { const s=P[p.id]; if(!S.shared&&s&&s.min>=75&&p.id!==ME&&NIGHT[p.role])learnUsual(S,p.role,s.rating); if(s&&s.min>=20&&(!best||s.rating>best.rating))best={id:p.id,name:p.name,club:p.club,rating:Math.round(s.rating*10)/10} }
 
-  // the other matches of the night
+  // the other matches of the night. games: all of them, for the newspaper
+  const games=[{h:home,a:away,score:[x,y],pens,setup,result}], was=!S.shared&&S.phase==='league'&&S.day&&window.Paper?Paper.order(S.table):null;
   if (S.shared) {} // the server books the night once for everybody
-  else if (S.phase==='league') { for (const [i,j] of S.fixture[S.half*MATCHDAYS+S.day]) book(S.table,i,j,...(i===home&&j===away?[x,y]:quick(S,i,j,r))) }
+  else if (S.phase==='league') { for (const [i,j] of S.fixture[S.half*MATCHDAYS+S.day]) { const mine=i===home&&j===away, sc=mine?[x,y]:quick(S,i,j,r); if(!mine)games.push({h:i,a:j,score:sc}); book(S.table,i,j,...sc) } }
   else { const next=[]; for (let i=0;i<S.bracket.length;i+=2) { const p=S.bracket[i],q=S.bracket[i+1];
-      if(p===S.club||q===S.club)next.push(won?S.club:opp); else { const [g1,g2]=quick(S,p,q,r); next.push(g1>g2||(g1===g2&&r()<.5)?p:q) } } S.bracket=next }
+      if(p===S.club||q===S.club)next.push(won?S.club:opp); else { const [g1,g2]=quick(S,p,q,r), up=g1>g2||(g1===g2&&r()<.5); next.push(up?p:q); games.push({h:p,a:q,score:[g1,g2],pens:g1===g2?up?[4,3]:[3,4]:null}) } } S.bracket=next }
 
   // legend points: every role has its own way to earn them
   const c=S.career, legendParts=[], pay=(n,en,es)=>{ if(n>0)legendParts.push({n,why:T(en,es)}) };
@@ -314,11 +315,13 @@ function fullTime(S,result) {
 
   // move the season on
   if (S.shared) return report;
+  S.paper=window.Paper?Paper.facts({S,night:(S.year-2027)*38+S.half*19+day+1,label:lab,games,was,first:c.apps===1&&me?[ME]:[]}):null;
   if (S.phase==='league') { S.day++;
     if (S.day>=MATCHDAYS) { const top=standings(S).slice(0,16).map(q=>q.id); S.seed=Object.fromEntries(top.map((id,i)=>[id,i+1]));
       S.bracket=[1,16,8,9,4,13,5,12,2,15,7,10,3,14,6,11].map(n=>top[n-1]); S.stage=0;
       if (top.includes(S.club)) S.phase='playoff'; else endTournament(S,r) }
   } else { S.stage++; if(!S.bracket.includes(S.club)||S.bracket.length===1)endTournament(S,r) }
+  if(S.paper)S.paper.next=Paper.next(S);
   const nx=nextMatch(S); report.phase=S.phase; report.title=S.phase!=='league'&&S.phase!=='playoff'&&S.summary.mine; report.next=nx?{home:nx[0],away:nx[1],label:label(S)}:null;
   return report;
 }
