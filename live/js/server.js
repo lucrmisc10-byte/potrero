@@ -3,7 +3,7 @@
 // them and writes them back all at once; if somebody else wrote first, it starts again from the new state.
 //
 //   db.load(ids) -> [{id,v,data}]    db.list(prefix) -> same    db.commit([{id,v,data|null}]) -> false if a version moved on
-//   db.orders(match) -> [q in order]    db.addOrder(match, q, uid)
+//   db.orders(match) -> [q in order]    db.addOrder(match, q, uid)    db.feedback(letter, now) -> false after twenty in a day
 //
 // Documents:  'world'       calendar, table, computer players' numbers, tonight's times
 //             'p:<uid>'     a person: {kind:'player'|'coach'|null, name, lang, S or C (only what is personal), past, draft, report}
@@ -40,12 +40,11 @@ const keepS=(P,S)=>{ P.S=drop(S,[...SHARED,'shared','v','live','retired','window
 function bossOf(W,P,all) { const C={...pick(W,COMMON),drift:{...W.drift},...P.C,shared:true,v:1,others:othersFor(W,all,P.uid),real:reals(W,all)}; C.phase=P.C.step||W.phase; return C }
 const keepC=(P,C)=>{ const step=C.phase==='jobs'||C.phase==='window'?C.phase:null; P.C=drop(C,[...COMMON,'phase','shared','v','others','real','live','step','reached']); if(step)P.C.step=step };
 const playing=P=>P.kind==='player'&&P.S&&!P.S.retired;
-const trainedToday=S=>{ const l=Sim.drillsToday(S); return l.every(d=>S.train[d]!=null) };
+const trainedToday=X.allDone;
 // until somebody has trained, his mark counts the training he usually does
 function mark(S,final) {
-  const done=trainedToday(S), past=(S.form||[]).slice(0,5).map(f=>f.t||0), usual=past.length?avg(past):60;
-  const a=final||done?X.trainAvg(S):Sim.drillsToday(S).reduce((s,d)=>s+(S.train[d]??usual),0)/3;
-  return {avg:a,total:X.myScore(S,a).total+(X.isDebut(S)&&(!final||done)?30:0)};
+  const a=final?X.trainAvg(S):X.outlook(S).avg;
+  return {avg:a,total:X.myScore(S,a).total+(X.isDebut(S)&&(!final||X.played(S)>=X.DEBUT)?30:0)};
 }
 function friend(W,P,final) { const S=career(W,P), m=mark(S,final); return {id:P.uid,name:S.name,num:S.num,club:S.club,role:S.role,side:S.side,body:S.body,age:S.age,attrs:S.attrs,cards:final?Sim.cardsOf(S):undefined,sharp:Player.sharp(m.avg),total:m.total,today:m.avg==null?null:Math.round(m.avg),trained:trainedToday(S)} }
 // the same person as a coach sees him
@@ -101,7 +100,7 @@ function hurry(W,all,P) {
 }
 
 // ---------- nine o'clock ----------
-function transfer(P,club) { const S=P.S; S.club=club; S.age++; S.run=X.emptyRun(); S.train={}; S.cards={}; S.rival=null; S.offers=null; S.sold=false; delete S.window }
+function transfer(P,club) { const S=P.S; S.club=club; S.age++; S.run=X.emptyRun(); S.train={}; S.cards={}; delete S.again; S.rival=null; S.offers=null; S.sold=false; delete S.window }
 const lined=(P,all,W)=>all.filter(q=>q!==P&&playing(q)).map(q=>friend(W,q,true));
 function kickoff(W,all,now) {
   for(const P of all){ if(playing(P)&&P.S.window)transfer(P,P.S.sold?P.S.offers[0].id:P.S.club); if(P.kind==='coach'&&P.C)hurry(W,all,P) }
@@ -220,15 +219,22 @@ async function once(db,uid,action,a,now) {
   else if(action==='sign'){ sign(W,all,P,a); mine(); world() }
   else if(action==='hire'){ shut(); hire(W,all,P,a); mine() }
   else if(action==='reroll'){ const today=new Date(now-108e5).toISOString().slice(0,10); if(P.S||P.kind==='coach'||P.draft?.day===today)fail('no'); P.draft={n:(P.draft?.n||0)+1,day:today}; mine() }
-  else if(action==='train'){ shut(); if(!playing(P)||S.window)fail('no'); const d=a.d, phys=d==='physical'; if(!phys&&(!own(TRAINS,d)||S.cards?.[d]||Sim.picked(S).length>=Sim.PICKS))fail('no');
+  else if(action==='train'){ shut(); if(!playing(P)||S.window)fail('no'); const d=a.d, phys=d==='physical'; if(!phys&&!own(ROLES[S.role].day,String(d)))fail('no');
     const l=Array.isArray(a.reps)?a.reps:[], reps=l.slice(0,5).map(x=>x==null?null:Math.round(clamp(+x||0,0,100))); if(!reps.length)fail('bad');
     // the physical is one number: the average of one, two or three runs. Each message brings every run of the day, so the earlier ones cannot change
     if(phys){ const t=reps.slice(0,3).map(x=>x||0), had=!S.cards?.physical?[]:S.tries?.length?S.tries:S.cards.physical.map(x=>x||0); if(t.length<=had.length||had.some((x,i)=>x!==t[i]))fail('no');
       S.tries=t; S.cards={...S.cards,physical:[Math.round(avg(t))]}; mine() }
-    else { while(reps.length<3)reps.push(null); S.cards={...S.cards,[d]:reps}; S.train={...S.train,[d]:Math.round(avg(reps.map(x=>x||0)))}; mine() } }
+    // a page that is still open from before one attempt was all you get: it sends the three of a skill at once
+    else if(a.k==null){ if(S.cards?.[d])fail('no'); S.cards={...S.cards,[d]:reps}; S.train={...S.train,[d]:Math.round(avg(reps.map(x=>x||0)))}; mine() }
+    // one attempt. A phone that did not hear the answer sends the same thing twice: that is no second chance and no mistake
+    else { const k=+a.k, x=reps[0]||0, was=S.again, same=S.cards?.[d]?.[k]===x&&(a.again?was&&was.d===d&&was.k===k:true); if(!same){ if(!Sim.score(S,d,k,x,!!a.again))fail('no'); mine() } } }
   else if(action==='club'){ shut(); if(!playing(P)||!S.window||!(S.offers.some(o=>o.id===a.club)||a.club===S.club&&!S.sold))fail('no'); transfer(P,a.club); mine() }
   else if(action==='quit'){ shut(); if(P.kind==='player'&&P.S)walkOut(W,P); else if(P.kind==='coach'){ leaveClub(W,P); world(); P.past={...P.past,careers:(P.past?.careers||0)+1}; P.C=null; P.kind=null; P.report=null } mine() }
   else if(action==='desk'){ shut(); if(P?.kind!=='coach')fail('no'); desk(W,all,P,Array.isArray(a.ops)?a.ops:[]); mine(); world() }
+  else if(action==='feedback') { if(!P)fail('out'); // the letterbox: anybody in the league may write, up to twenty a day
+    const text=String(a.text??'').replace(/[\u0000-\u0009\u000b-\u001f]/g,' ').trim().slice(0,1500); if(text.length<3)fail('empty');
+    if(!await db.feedback({who:uid,name:P.name||'',kind:['idea','bug'].includes(a.kind)?a.kind:'other',text,info:{night:W.night,state:W.state,as:P.kind,role:P.S?.role||null,lang:P.lang,screen:String(a.screen??'').slice(0,20),phone:String(a.phone??'').slice(0,160)}},now))fail('many'); return {ok:true};
+  }
   else if(action==='seen'){ if(P.report){ P.report=null; mine() } }
   else if(action==='order') {
     if(W.state!=='live'||now>=W.ko+Match.LENGTH/RATE*1000)fail('closed'); const l=await tonight(), i=l.findIndex(d=>d.setup&&d.info[uid]); if(i<0)fail('no');

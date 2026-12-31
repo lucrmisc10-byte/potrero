@@ -39,7 +39,8 @@ async function call(action,args={}) {
 function take(r,soft) { s=r; Game.put(r,soft) }
 // everything a person does goes through here, one after the other
 let line=Promise.resolve(), waits=0;
-const act=(action,args,soft)=>{ waits++; return line=line.then(async()=>{ const r=await call(action,args); waits--; if(r.error){ if(action!=='state'||r.error!=='server')toast(tell(r.error)); if(r.error==='out')return Game.render(); const f=action==='state'?null:await call('state'); if(f&&!f.error)take(f); return r } note=''; if(waits)s=r; else take(r,soft); return r }) };
+// a score is not lost to a bad moment of the connection: it is sent again. The server knows when it already has it.
+const act=(action,args,soft)=>{ waits++; return line=line.then(async()=>{ let r=await call(action,args); if(action==='train')for(const w of [1500,4000,8000]){ if(r.error!=='server')break; await new Promise(ok=>setTimeout(ok,w)); r=await call(action,args) } waits--; if(r.error){ if(action!=='state'||r.error!=='server')toast(tell(r.error)); if(r.error==='out')return Game.render(); const f=action==='state'?null:await call('state'); if(f&&!f.error)take(f); return r } note=''; if(waits)s=r; else take(r,soft); return r }) };
 
 // ---------- screens that come before the game ----------
 function cover() {
@@ -94,13 +95,28 @@ function league(el) {
   const by=league.by||'form', P=Group.rows, dec=x=>{ const t=(+x).toFixed(1); return Lang.code==='es'?t.replace('.',','):t }, me=s.me.uid, S=Game.S, pl=P.filter(r=>r.kind==='player').map(r=>({...r,score:by==='form'?U.avg(r.form):r.legend})).sort((a,b)=>b.score-a.score||b.goals-a.goals), co=P.filter(r=>r.kind==='coach').sort((a,b)=>b.rating-a.rating), club=id=>id?esc(CLUB[id].name):T('No club yet','Todavía sin club');
   const row=(r,i,big,sub,line)=>`<div class="rank ${r.id===me?'me':''}"><strong class="num">${i+1}</strong>${r.club?Art.jersey(r.club,r.name,r.num,150):'<i class="nokit"></i>'}<div><h3>${esc(r.name)}</h3><span>${line}</span></div><div class="r"><strong class="num">${big}</strong><span>${sub}</span></div></div>`;
   const rel=r=>{ if(r.id===me||!S||!r.club)return r.id===me?T('You','Vos'):''; if(r.club===S.club)return r.role===S.role?T('Fighting you for the same place','Pelea tu mismo puesto'):T('Teammate','Compañero de equipo'); const d=Sim.meets(S,r.club); return d?T('Rival, you meet on matchday ','Rival, se cruzan en la fecha ')+d:'' };
-  el.innerHTML=`<div class="shot team">${Art.photo("potrero")}</div><div class="pad stack"><div><h1>${T('Everybody','Todos')}</h1><p class="sub">${T(`${P.length} ${P.length===1?'person plays':'people play'} in this league. The rest are computer players.`,`${P.length===1?'1 persona juega':P.length+' personas juegan'} en esta liga. El resto son jugadores de la compu.`)}</p></div>
+  el.innerHTML=`<div class="shot team">${Art.photo("potrero")}</div><div class="pad stack"><div><h1>${T('Everybody','Todos')}</h1><p class="sub">${T(`${P.length} ${P.length===1?'person plays':'people play'} in this league. The rest are computer players.`,`${P.length===1?'1 persona juega':P.length+' personas juegan'} en esta liga. El resto son jugadores de la compu.`)}</p></div>${letterButton()}
   <div class="seg" role="group">${[['form',T('Form','Momento')],['all',T('All time','Histórico')]].map(([k,n])=>`<button type="button" data-b="${k}" aria-pressed="${k===by}">${n}</button>`).join('')}</div>
   <div class="ranks">${pl.map((r,i)=>{ const v=S?.versus?.[r.id], x=rel(r); return row(r,i,by==='form'?(r.form.length?dec(r.score):'–'):r.score,by==='form'?r.fgoals+' '+T('goals','goles'):r.titles+' '+T('titles','títulos'),`${r.role?T(...ROLES[r.role].name)+', ':''}${club(r.club)}${x?`<br>${x}`:''}${v?`<br>${T(`Duels: you ${v.w}, ${esc(r.name)} ${v.l}`,`Duelos: vos ${v.w}, ${esc(r.name)} ${v.l}`)}`:''}`) }).join('')||`<p class="note">${T('No players yet.','Todavía no hay jugadores.')}</p>`}</div>
   ${co.length?`<h2>${T('Coaches','Técnicos')}</h2><div class="ranks">${co.map((r,i)=>row(r,i,r.rating,T('rating','puntaje'),`${club(r.club)}<br>${T(`${r.wins} wins in ${r.games}`,`${r.wins} ganados de ${r.games}`)}`)).join('')}</div>`:''}
   ${s.W.last?nightBox():''}<h2>${T('Bring your friends','Sumá a tus amigos')}</h2><p>${T('Send them this page. They sign up and are in the same league tonight.','Mandales esta página. Se crean una cuenta y esta noche ya están en la misma liga.')}</p><button type="button" class="plain" id="sh">${T('Copy the link','Copiar el link')}</button></div>`;
-  $$('[data-b]',el).forEach(b=>b.onclick=()=>{ league.by=b.dataset.b; const y=el.scrollTop; league(el); el.scrollTop=y });
+  $('#fb',el).onclick=letter; $$('[data-b]',el).forEach(b=>b.onclick=()=>{ league.by=b.dataset.b; const y=el.scrollTop; league(el); el.scrollTop=y });
   $('#sh').onclick=async()=>{ const u=location.origin+location.pathname; try{ if(navigator.share&&/Mobi/.test(navigator.userAgent))await navigator.share({title:'Potrero',url:u}); else { await navigator.clipboard.writeText(u); toast(T('Link copied.','Link copiado.')) } }catch(e){ if(e.name!=='AbortError')toast(u) } };
+}
+// ---------- the letterbox: what people would change, and what is broken ----------
+const letterButton=()=>`<button type="button" class="go alt" id="fb">${T('Send feedback','Mandar feedback')}</button>`;
+let draft={kind:'idea',text:''};
+function letter() {
+  if($('.lv-letter'))return; const d=document.createElement('dialog'), box=()=>$('#ft',d); d.className='lv-letter'; d.setAttribute('aria-labelledby','fh');
+  d.innerHTML=`<form class="stack"><h2 id="fh">${T('What would you change?','¿Qué cambiarías?')}</h2><p class="sub">${T('It goes straight to the people who make the game, with your player’s name.','Les llega directo a los que hacen el juego, con el nombre de tu jugador.')}</p>
+  <div class="seg three" role="group">${[['idea',T('Idea','Idea')],['bug',T('Bug','Error')],['other',T('Other','Otra cosa')]].map(([k,n])=>`<button type="button" data-k="${k}" aria-pressed="${k===draft.kind}">${n}</button>`).join('')}</div>
+  <label>${T('Your message','Tu mensaje')}<textarea id="ft" rows="6" maxlength="1500" required>${esc(draft.text)}</textarea></label><p class="note" role="alert" hidden></p><button class="go">${T('Send','Mandar')}</button><button type="button" class="plain" id="fc">${T('Close','Cerrar')}</button></form>`;
+  const say=t=>{ const p=$('[role=alert]',d); p.textContent=t; p.hidden=!t }; document.body.append(d); d.onclose=()=>{ draft.text=box().value; d.remove() };
+  $$('[data-k]',d).forEach(b=>b.onclick=()=>{ draft.kind=b.dataset.k; $$('[data-k]',d).forEach(x=>x.setAttribute('aria-pressed',x===b)) }); $('#fc',d).onclick=()=>d.close();
+  $('form',d).onsubmit=async e=>{ e.preventDefault(); const b=$('.go',d), text=box().value.trim(); if(b.disabled)return; if(text.length<3)return say(T('Write a few words first.','Escribí unas palabras primero.')); b.disabled=true; b.textContent=T('Sending…','Mandando…'); say('');
+    const r=await call('feedback',{kind:draft.kind,text,screen:`${innerWidth}x${innerHeight}`,phone:navigator.userAgent}); if(!r.error){ draft.text=box().value=''; if(d.open)d.close(); return toast(T('Thank you, it is in.','¡Gracias! Ya llegó.')) }
+    b.disabled=false; b.textContent=T('Send','Mandar'); if(r.error==='out'){ d.close(); return Game.render() } say(r.error==='many'?T('That is twenty today. Come back tomorrow.','Ya mandaste veinte hoy. Seguimos mañana.'):tell(r.error)) };
+  d.showModal();
 }
 const nightBox=()=>`<h2>${T('Last night','Anoche')}</h2><ul class="lv-res">${s.W.last.scores.map(([h,a,x,y,p,f])=>`<li><span>${esc(CLUB[h].name)}</span><b class="num">${x}-${y}</b><span>${esc(CLUB[a].name)}${p?` (${p[0]}-${p[1]})`:''}${f?' <small>'+T('friendly','amistoso')+'</small>':''}</span></li>`).join('')}</ul>`;
 
@@ -113,7 +129,7 @@ function wrap() { const C0={...Coach}; for(const op of ['sell','renew','release'
   for(const op of ['take','start'])Coach[op]=(C,...args)=>{ flush(C,[{op,args}],true); return false } }
 function flush(C,more=[],loud=false) { const l=[...ops,...more]; ops=[]; if(C.club&&!loud)l.push({op:'set',args:[{shape:C.shape,style:C.style,xi:C.xi}]}); if(l.length)act('desk',{ops:l},!loud) }
 
-window.LIVE={cover,act,league,flush,toast,get state(){return s},now,get kept(){return kept},keep(o){ Object.assign(kept,o); write(KEEP,kept) },
+window.LIVE={cover,act,league,letter,letterButton,flush,toast,get state(){return s},now,get kept(){return kept},keep(o){ Object.assign(kept,o); write(KEEP,kept) },
   boss(club){ const id=s?.W.coaches[club]; return id&&id!==s.me.uid?Group.rows.find(r=>r.id===id)||null:null },
   left(){ return s?Math.max(0,s.W.next-now()):0 }, start(){ wrap(); Game.render(); if(NET.session)enter() },
   leave(){ watching?.view.close(); watching=null; NET.leave(); s=null; done=null; form='old'; note=''; Game.put(null) }, watching:()=>watching, beat};

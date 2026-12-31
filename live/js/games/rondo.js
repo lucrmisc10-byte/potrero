@@ -1,4 +1,4 @@
-// Rondo, one touch: five of you around, three of them inside, and the ball never stops. While it travels you choose where it
+// Short pass (called rondo in the code only): one touch, five of you around, three of them inside, and the ball never stops. While it travels you choose where it
 // goes next; when it arrives you have a moment, shorter every time, before they take it. The three rivals share out every pass
 // you have: the teammates beside you first, then the ones across, so playing it round the circle is cut out. The only gaps are
 // the ones they leave while they move. No finish line: the score is how many passes you string together.
@@ -7,10 +7,10 @@
 // passes -> score, out of FULL in a row
 const worth=n=>n<=0?4:n===1?14:Math.round(100-92*Math.pow(1-Math.min(n,FULL)/FULL,1.6));
 const lane=(q,a,b)=>{ const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy||1,u=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/l)); return {d:Math.hypot(q.x-a.x-dx*u,q.y-a.y-dy*u),u} };
-Drills.rondo={ reps:3, quick:.12, info:{ name:()=>T('Rondo','Rondo'), short:()=>T('One touch, keep it alive','A un toque, que no la saquen'),
+Drills.rondo={ reps:3, quick:.12, info:{ name:()=>T('Short pass','Pase corto'), short:()=>T('One touch, keep it alive','A un toque, que no la saquen'),
   steps:()=>[T('One touch. While the ball travels, tap the teammate who gets it next.','A un toque. Mientras viaja la pelota, tocá al que la recibe después.'),T('You can change your mind until it arrives. Then you have a moment, shorter every time.','Podés cambiar hasta que llega. Ahí tenés un instante, cada vez más corto.'),T('Three rivals close your passes. Look for the gap they leave as they move. You can give it straight back, but do it twice and they read it.','Tres rivales te cierran los pases. Buscá el hueco que dejan al moverse. Podés devolverla, pero si lo hacés dos veces te leen.')],
   icon:'<circle cx="20" cy="6" r="3.500"/><circle cx="34" cy="17" r="3.500"/><circle cx="29" cy="33" r="3.500"/><circle cx="11" cy="33" r="3.500"/><circle cx="6" cy="17" r="3.500"/><path d="M17 20h6M20 17v6" stroke-width="4"/>' },
-ready(rt){ return rt.sit===1&&!rt.i?T('Squeezed on the wing. One touch, find the gap.','Apretados en la banda. A un toque, buscá el hueco.'):rt.sit===2&&!rt.i?T('Everybody moves. One touch, keep it alive.','Todos se mueven. A un toque, que no la saquen.'):rt.i?T('Quicker from the start now.','Ahora arranca más rápido.'):T('One touch! Choose the next one while it travels.','¡A un toque! Elegí al próximo mientras viaja.') },
+ready(rt){ return rt.sit===1&&rt.first?T('Squeezed on the wing. One touch, find the gap.','Apretados en la banda. A un toque, buscá el hueco.'):rt.sit===2&&rt.first?T('Everybody moves. One touch, keep it alive.','Todos se mueven. A un toque, que no la saquen.'):!rt.first?T('Quicker from the start now.','Ahora arranca más rápido.'):T('One touch! Choose the next one while it travels.','¡A un toque! Elegí al próximo mientras viaja.') },
 cue(rt){ return this.next>=0?T('Good, now the next','Bien, ahora el próximo'):this.open(this.best())>30?T('Tap him now','Tocalo ya'):T('Find the gap','Buscá el hueco') },
 bot(rt){ const since=rt.t-this.sent; if(this.next>=0||this.fly&&since<this.fly.T*.8||!this.fly&&this.n===0&&rt.t<.35)return; const p=this.at(this.best()); rt.press(p.x,p.y); rt.release(p.x,p.y) },
 

@@ -20,7 +20,8 @@ export function league({url,secret,fetch:go=fetch,later=p=>p}) {
     list:p=>rest(`docs?select=id,v,data&id=like.${q(p+'*')}&order=id`),
     commit:w=>rest('rpc/commit_docs',{method:'POST',body:JSON.stringify({w})}),
     orders:async m=>(await rest(`orders?select=n,q,who&match=eq.${q(m)}&order=n`)).map(o=>({...o.q,by:o.who,n:o.n})),
-    addOrder:(match,o,who)=>rest('orders',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({match,q:o,who})}) };
+    addOrder:(match,o,who)=>rest('orders',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({match,q:o,who})}),
+    async feedback(x,now) { const l=await rest(`feedback?select=n&who=eq.${q(x.who)}&at=gt.${q(new Date(now-864e5).toISOString())}&limit=20`); if(l.length>=20)return false; await rest('feedback',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(x)}); return true } };
   // a new account. At most 60 an hour, so that nobody can flood the league with invented ones
   async function signup({email,password}) {
     email=String(email||'').trim().toLowerCase(); password=String(password||''); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||email.length>200)return {error:'email'}; if(password.length<8||password.length>72)return {error:'password'};

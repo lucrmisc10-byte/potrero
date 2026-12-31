@@ -27,3 +27,11 @@ exception when serialization_failure or deadlock_detected then return false;
 end $$;
 revoke all on function public.commit_docs(jsonb) from public, anon, authenticated;
 grant execute on function public.commit_docs(jsonb) to service_role;
+
+-- The letterbox: what people would change and what they found broken. Only the league's function writes here, and only the
+-- owner of the project reads it: select at, name, kind, text from feedback order by n desc;
+create table if not exists public.feedback (n bigint generated always as identity primary key, at timestamptz not null default now(), who uuid not null, name text not null default '', kind text not null default 'other', text text not null check (length(text) between 1 and 1500), info jsonb not null default '{}');
+create index if not exists feedback_who on public.feedback (who, at);
+alter table public.feedback enable row level security;
+revoke all on public.feedback from anon, authenticated;
+grant all on public.feedback to service_role;
